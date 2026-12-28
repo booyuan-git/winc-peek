@@ -232,8 +232,8 @@ pub fn run() {
     let cfg = Config::load();
     sync_hook_flags(&cfg);
 
-    register_window_classes(hinst);
-    let tray_icon = load_app_icon();
+    let tray_icon = load_app_icon(hinst);
+    register_window_classes(hinst, tray_icon);
     let (font_regular, font_bold) = create_ui_fonts();
 
     // SAFETY: Creating a hidden top-level message window to own the tray icon and receive relaunch messages.
@@ -319,7 +319,7 @@ pub fn run() {
     }
 }
 
-fn register_window_classes(hinst: HINSTANCE) {
+fn register_window_classes(hinst: HINSTANCE, app_icon: HICON) {
     // SAFETY: `LoadCursorW` for standard arrow cursor.
     let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
     let bg = HBRUSH((COLOR_WINDOW.0 + 1) as *mut _);
@@ -327,6 +327,7 @@ fn register_window_classes(hinst: HINSTANCE) {
     let main_wc = WNDCLASSW {
         lpfnWndProc: Some(main_wnd_proc),
         hInstance: hinst,
+        hIcon: app_icon,
         lpszClassName: MAIN_CLASS,
         ..Default::default()
     };
@@ -338,6 +339,7 @@ fn register_window_classes(hinst: HINSTANCE) {
     let settings_wc = WNDCLASSW {
         lpfnWndProc: Some(settings_wnd_proc),
         hInstance: hinst,
+        hIcon: app_icon,
         hCursor: cursor,
         hbrBackground: bg,
         lpszClassName: SETTINGS_CLASS,
@@ -349,16 +351,19 @@ fn register_window_classes(hinst: HINSTANCE) {
     }
 }
 
-fn load_app_icon() -> HICON {
-    // Try extracting Winc's own icon from sibling `winc.exe`.
-    if let Some(exe) = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("winc.exe")))
-        .filter(|p| p.is_file())
+fn load_app_icon(hinst: HINSTANCE) -> HICON {
+    // Load Winc Peek's own embedded icon resource (ID 1 from build.rs).
+    // SAFETY: Integer resource ID 1 matches `res.set_icon_with_id("assets/winc-peek.ico", "1")`.
+    if let Ok(icon) = unsafe { LoadIconW(Some(hinst), PCWSTR(1 as *const u16)) }
+        && !icon.is_invalid()
     {
+        return icon;
+    }
+    // Fallback: extract small icon directly from our own executable.
+    if let Ok(exe) = std::env::current_exe() {
         let wide = utf16_null(&exe.to_string_lossy());
         let mut small = HICON::default();
-        // SAFETY: Extracting the first small icon from `winc.exe`.
+        // SAFETY: Extracting the first small icon from `winc-peek.exe`.
         let count = unsafe {
             ExtractIconExW(
                 PCWSTR::from_raw(wide.as_ptr()),

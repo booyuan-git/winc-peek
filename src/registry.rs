@@ -140,12 +140,7 @@ fn create_start_menu_shortcut() -> bool {
         .parent()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let icon_source = exe
-        .parent()
-        .map(|p| p.join("winc.exe"))
-        .filter(|p| p.is_file())
-        .unwrap_or_else(|| exe.clone());
-    let icon_str = icon_source.to_string_lossy();
+    let icon_str = exe.to_string_lossy();
     let lnk_str = lnk_path.to_string_lossy();
 
     let exe_w = utf16_null(&exe_str);

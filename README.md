@@ -14,7 +14,7 @@ A lightweight Windows Spacebar quick-preview launcher powered by [Winc](https://
   - File type filters (Markdown, Code, Text, Images/SVG, PDF, Office/EPUB/ZIP, All files, or custom extensions)
   - Auto-start on Windows boot (`HKCU\...\Run\WincPeek`)
   - Start Menu shortcut & `App Paths` registration
-- **System tray icon**: extracts Winc's own icon, double-click to open Settings, right-click for quick menu.
+- **System tray icon**: custom Fluent-style Winc Peek icon embedded in `winc-peek.exe`, double-click to open Settings, right-click for quick menu.
 - **Single instance**: relaunching `winc-peek.exe` while already running brings up the Settings window.
 
 ## Usage
