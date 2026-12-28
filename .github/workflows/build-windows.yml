@@ -55,13 +55,16 @@ jobs:
         working-directory: settings-ui
         run: |
           $out = "$env:RUNNER_TEMP\settings-out\"
+          msbuild WincPeek.Settings.csproj /t:Restore /p:Platform=x64 /p:RuntimeIdentifier=win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           msbuild WincPeek.Settings.csproj `
-            '/t:Restore;Publish' `
+            /t:Publish `
             /p:Configuration=Release `
             /p:Platform=x64 `
             /p:RuntimeIdentifier=win-x64 `
             /p:SelfContained=true `
             /p:PublishDir="$out"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build patched winc
         shell: bash
