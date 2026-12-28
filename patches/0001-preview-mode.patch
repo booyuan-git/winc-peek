@@ -1,0 +1,192 @@
+diff --git a/crates/winc-app/src/app/input/keyboard.rs b/crates/winc-app/src/app/input/keyboard.rs
+index ad8158d6..f365047d 100644
+--- a/crates/winc-app/src/app/input/keyboard.rs
++++ b/crates/winc-app/src/app/input/keyboard.rs
+@@ -263,6 +263,22 @@ impl App {
+             return;
+         }
+ 
++        if self.one_off.preview
++            && matches!(event.logical_key, Key::Named(NamedKey::Escape))
++            && !cmd
++            && !self.pointer.modifiers.control_key()
++            && !self.pointer.modifiers.alt_key()
++            && !self.pointer.modifiers.shift_key()
++            && self.focus == Focus::Editor
++            && !self.overlays.has_dialog()
++            && !self.overlays.picker.open
++            && !self.settings.open
++            && self.popup().is_none()
++        {
++            self.request_quit();
++            return;
++        }
++
+         match self.focus {
+             Focus::Editor if self.preview_has_focus() => {
+                 self.page_key(&event.logical_key);
+diff --git a/crates/winc-app/src/app/lifecycle/one_off.rs b/crates/winc-app/src/app/lifecycle/one_off.rs
+index 59ea5658..fed8f4c5 100644
+--- a/crates/winc-app/src/app/lifecycle/one_off.rs
++++ b/crates/winc-app/src/app/lifecycle/one_off.rs
+@@ -29,6 +29,8 @@ const STDIN_LIMIT: usize = 256 << 20;
+ pub struct OneOff {
+     /// `--wait` 等待的标签；标签全部关闭、且 `pending` 为 0 后退出。
+     pub waiting: Option<HashSet<DocumentId>>,
++    /// 是否为 `--preview` 无状态快速预览模式：按裸 `Esc` 直接关闭窗口。
++    pub preview: bool,
+     /// `--wait` 仍在后台比较的命令行 `--diff` 的对数：各对打开标签或读取失败之前继续等待。
+     pending: usize,
+     /// 等待的标签已全部关闭、退出尚未开始：处理完当前事件后退出（见 [`App::finish_waiting`]）。
+@@ -64,6 +66,7 @@ impl App {
+     /// 在 [`App::open_diffs`] 之前调用：`--diff` 的各对在后台比较，标签打开后再加入等待
+     /// （见 [`App::diff_resolved`]）。
+     pub(crate) fn start_one_off(&mut self, args: &Args) {
++        self.one_off.preview = args.preview;
+         if args.stdin {
+             let index = self.editor.show_output(stdin_title(), "");
+             let id = self.editor.documents[index].id;
+diff --git a/crates/winc-app/src/cli.rs b/crates/winc-app/src/cli.rs
+index 6ff17d8f..f71ff748 100644
+--- a/crates/winc-app/src/cli.rs
++++ b/crates/winc-app/src/cli.rs
+@@ -69,6 +69,8 @@ pub struct Args {
+     pub merges: Vec<Merge>,
+     /// `-w`、`--wait`：所有给出的文件的标签关闭后才退出。
+     pub wait: bool,
++    /// `--preview`：无状态快速预览模式（不记录现场、不加入最近列表、不加载插件、按 `Esc` 退出）。
++    pub preview: bool,
+     /// 是否读取标准输入（`-`）。
+     pub stdin: bool,
+     /// 是否只显示用法（`-h`、`--help`）。
+@@ -86,11 +88,11 @@ pub struct Args {
+ }
+ 
+ impl Args {
+-    /// 是否为一次性的临时打开（`--wait` 或读取标准输入）。
++    /// 是否为一次性的临时打开（`--wait`、`--preview` 或读取标准输入）。
+     ///
+     /// 临时打开不恢复上次的现场，也不修改已保存的现场。
+     pub fn one_off(&self) -> bool {
+-        self.wait || self.stdin
++        self.wait || self.stdin || self.preview
+     }
+ }
+ 
+@@ -122,6 +124,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
+                     parsed.wait = true;
+                     continue;
+                 }
++                Some("--preview") => {
++                    parsed.preview = true;
++                    continue;
++                }
+                 // 其后的两个参数是要比较的文件：不拆出行号，以 `-` 开头也不当作选项。
+                 Some("-d" | "--diff") => {
+                     let (Some(left), Some(right)) = (args.next(), args.next()) else {
+@@ -243,6 +249,13 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
+     if parsed.wait && !waits_for && !parsed.stdin {
+         return Err(format!("{}\n\n{}", t!("cmd-cli-wait-needs-file"), usage()));
+     }
++    if parsed.preview && !waits_for {
++        return Err(format!(
++            "{}\n\n{}",
++            t!("cmd-cli-preview-needs-file"),
++            usage()
++        ));
++    }
+     Ok(parsed)
+ }
+ 
+@@ -442,7 +455,7 @@ fn check_remote(parsed: &Args) -> Result<(), String> {
+     if compared || remote.any(|at| at.is_none_or(|at| at.target != first.target)) {
+         return Err(t!("cmd-cli-ssh-mixed").to_owned());
+     }
+-    if parsed.wait || parsed.stdin {
++    if parsed.wait || parsed.stdin || parsed.preview {
+         return Err(t!("cmd-cli-ssh-one-off").to_owned());
+     }
+     // 同一个目录写了几次仍是一个目录。
+diff --git a/crates/winc-app/src/cli/tests.rs b/crates/winc-app/src/cli/tests.rs
+index 708965d2..cdd6ad33 100644
+--- a/crates/winc-app/src/cli/tests.rs
++++ b/crates/winc-app/src/cli/tests.rs
+@@ -242,3 +242,22 @@ fn numbers_after_a_file_are_its_line_and_column() {
+     }
+     assert_eq!(args(&["--", "a.rs", "2"]).unwrap().targets.len(), 2);
+ }
++
++/// `--preview` 是无状态的一次性预览模式：需要指定文件，不与 `--add` 或 `ssh://` 混用。
++#[test]
++fn preview_mode_is_one_off_and_validates_inputs() {
++    let parsed = args(&["--preview", "notes.md"]).unwrap();
++    assert!(parsed.preview);
++    assert!(parsed.one_off());
++    assert_eq!(parsed.targets, [at("notes.md", None, None)]);
++
++    let missing = args(&["--preview"]).unwrap_err();
++    assert!(missing.contains("--preview"), "{missing}");
++
++    let with_add = args(&["--preview", "--add", "dir"]).unwrap_err();
++    assert!(with_add.contains("--preview"), "{with_add}");
++
++    let with_ssh = args(&["--preview", "ssh://host/srv/a.rs"]).unwrap_err();
++    assert!(with_ssh.contains("--preview"), "{with_ssh}");
++}
++
+diff --git a/crates/winc-i18n/locales/en-US/commands.ftl b/crates/winc-i18n/locales/en-US/commands.ftl
+index 9dbffa39..f3d05eec 100644
+--- a/crates/winc-i18n/locales/en-US/commands.ftl
++++ b/crates/winc-i18n/locales/en-US/commands.ftl
+@@ -453,6 +453,7 @@ cmd-cli-usage =
+                             Three-way merge, resolving conflicts in the result file (e.g. git mergetool: winc -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED")
+       -a, --add             Add folders to the current window’s project (e.g. winc -a .)
+       -w, --wait            Exit after all of the files’ tabs are closed (e.g. git config core.editor "winc -w")
++      --preview             Stateless quick preview: no session, no recents, no plugins; Esc closes the window
+       -n, --new-instance    Start a separate process instead of handing off to the running Winc
+       -h, --help            Show this help
+       -v, --version         Show the version
+@@ -460,12 +461,13 @@ cmd-cli-unknown-option = Unrecognized option “{ $flag }”
+ cmd-cli-bad-link = Can’t open the link “{ $link }”: expected winc://file/ followed by an absolute path
+ cmd-cli-bad-ssh = Can’t open “{ $link }”: expected ssh://[user@]host[:port]/absolute-path
+ cmd-cli-ssh-mixed = ssh:// arguments must all name the same host and can’t be mixed with local paths
+-cmd-cli-ssh-one-off = --wait and - can’t be used with ssh:// arguments
++cmd-cli-ssh-one-off = --wait, --preview and - can’t be used with ssh:// arguments
+ cmd-cli-ssh-folders = Only one ssh:// argument can be a folder; the others must be files in it
+ cmd-cli-add-needs-folder = --add requires a folder
+-cmd-cli-add-conflicting-option = --wait, --diff, --merge and - can’t be used with --add
++cmd-cli-add-conflicting-option = --wait, --preview, --diff, --merge and - can’t be used with --add
+ cmd-cli-add-not-folder = “{ $path }” isn’t an existing local folder; --add adds folders only
+ cmd-cli-wait-needs-file = --wait requires a file
++cmd-cli-preview-needs-file = --preview requires a file
+ cmd-cli-diff-needs-files = --diff requires two files
+ cmd-cli-diff-not-file = “{ $path }” doesn’t exist or isn’t a file; --diff compares existing files only
+ cmd-cli-merge-needs-files = --merge requires four files: current, incoming, base and result
+diff --git a/crates/winc-i18n/locales/zh-CN/commands.ftl b/crates/winc-i18n/locales/zh-CN/commands.ftl
+index 77d9a4f9..fe7df9f5 100644
+--- a/crates/winc-i18n/locales/zh-CN/commands.ftl
++++ b/crates/winc-i18n/locales/zh-CN/commands.ftl
+@@ -453,6 +453,7 @@ cmd-cli-usage =
+                             三路合并，在结果文件中解决冲突（例如 git mergetool：winc -w -m "$LOCAL" "$REMOTE" "$BASE" "$MERGED"）
+       -a, --add             将目录添加到当前窗口的项目中（例如 winc -a .）
+       -w, --wait            文件的标签页全部关闭后再退出（例如 git config core.editor "winc -w"）
++      --preview             无状态快速预览：不记录现场、不加入最近列表、不加载插件；按 Esc 关闭窗口
+       -n, --new-instance    不复用正在运行的 Winc，启动新进程（例如在 Winc 的终端中运行开发版本）
+       -h, --help            显示帮助
+       -v, --version         显示版本号
+@@ -460,12 +461,13 @@ cmd-cli-unknown-option = 无法识别的选项「{ $flag }」
+ cmd-cli-bad-link = 无法打开链接「{ $link }」：应为 winc://file/ 加绝对路径
+ cmd-cli-bad-ssh = 无法打开「{ $link }」：应为 ssh://[用户@]主机[:端口]/绝对路径
+ cmd-cli-ssh-mixed = ssh:// 参数必须指向同一台主机，且不能与本机路径一起使用
+-cmd-cli-ssh-one-off = --wait 和 - 不能用于 ssh:// 参数
++cmd-cli-ssh-one-off = --wait、--preview 和 - 不能用于 ssh:// 参数
+ cmd-cli-ssh-folders = ssh:// 参数中只能有一个目录，其余应为其中的文件
+ cmd-cli-add-needs-folder = --add 需要指定目录
+-cmd-cli-add-conflicting-option = --wait、--diff、--merge 和 - 不能与 --add 一起使用
++cmd-cli-add-conflicting-option = --wait、--preview、--diff、--merge 和 - 不能与 --add 一起使用
+ cmd-cli-add-not-folder = 「{ $path }」不是已有的本机目录，--add 只能添加目录
+ cmd-cli-wait-needs-file = --wait 需要指定文件
++cmd-cli-preview-needs-file = --preview 需要指定文件
+ cmd-cli-diff-needs-files = --diff 需要指定两个文件
+ cmd-cli-diff-not-file = 「{ $path }」不存在或不是文件，--diff 只能比较已有的文件
+ cmd-cli-merge-needs-files = --merge 需要依次指定当前、对方、共同祖先和结果四个文件

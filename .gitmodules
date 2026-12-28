@@ -1,0 +1,3 @@
+[submodule "vendor/Winc"]
+	path = vendor/Winc
+	url = https://github.com/DEEIX-AI/Winc.git

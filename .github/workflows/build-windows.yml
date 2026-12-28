@@ -1,0 +1,65 @@
+name: Build Winc Peek (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: ${{ env.TARGET }}
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: winc-peek-standalone-x64
+
+      - name: Apply stateless --preview patch to Winc submodule
+        shell: bash
+        run: |
+          git -C vendor/Winc apply --check ../../patches/0001-preview-mode.patch
+          git -C vendor/Winc apply ../../patches/0001-preview-mode.patch
+
+      - name: Build winc-peek
+        shell: bash
+        run: cargo build --release --target "$TARGET"
+
+      - name: Build patched winc
+        shell: bash
+        working-directory: vendor/Winc
+        run: cargo build --release --target "$TARGET" -p winc
+
+      - name: Stage portable files
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "winc-peek-x64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/$env:TARGET/release/winc-peek.exe" $stage
+          Copy-Item "vendor/Winc/target/$env:TARGET/release/winc.exe" $stage
+          Copy-Item "LICENSE" $stage -ErrorAction SilentlyContinue
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: winc-peek-windows-x64
+          path: ${{ runner.temp }}/winc-peek-x64
+          if-no-files-found: error
+          retention-days: 30
