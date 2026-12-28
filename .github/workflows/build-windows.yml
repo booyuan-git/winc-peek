@@ -27,6 +27,11 @@ jobs:
           toolchain: stable
           targets: ${{ env.TARGET }}
 
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
       - name: Cache Cargo registry & target
         uses: Swatinem/rust-cache@v2
         with:
@@ -38,9 +43,19 @@ jobs:
           git -C vendor/Winc apply --check ../../patches/0001-preview-mode.patch
           git -C vendor/Winc apply ../../patches/0001-preview-mode.patch
 
-      - name: Build winc-peek
+      - name: Build winc-peek daemon
         shell: bash
         run: cargo build --release --target "$TARGET"
+
+      - name: Build WinUI 3 Settings app
+        shell: pwsh
+        run: |
+          dotnet publish settings-ui/WincPeek.Settings.csproj `
+            -c Release `
+            -r win-x64 `
+            -p:Platform=x64 `
+            --self-contained true `
+            -o "$env:RUNNER_TEMP/settings-out"
 
       - name: Build patched winc
         shell: bash
@@ -52,11 +67,32 @@ jobs:
         run: |
           $stage = Join-Path $env:RUNNER_TEMP "winc-peek-x64"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "target/$env:TARGET/release/winc-peek.exe" $stage
-          Copy-Item "vendor/Winc/target/$env:TARGET/release/winc.exe" $stage
+          Copy-Item "$env:RUNNER_TEMP/settings-out/*" $stage -Recurse -Force
+          Copy-Item "target/$env:TARGET/release/winc-peek.exe" $stage -Force
+          Copy-Item "vendor/Winc/target/$env:TARGET/release/winc.exe" $stage -Force
           Copy-Item "LICENSE" $stage -ErrorAction SilentlyContinue
 
-      - name: Upload artifact
+      - name: Build NSIS installer
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          $stage = Join-Path $env:RUNNER_TEMP "winc-peek-x64"
+          $setupDir = Join-Path $env:RUNNER_TEMP "winc-peek-setup"
+          New-Item -ItemType Directory -Force -Path $setupDir | Out-Null
+          $outFile = Join-Path $setupDir "WincPeek-Setup-x64.exe"
+          & $nsis "/DAPP_VERSION=0.2.0" "/DSTAGE_DIR=$stage" "/DOUT_FILE=$outFile" installer/winc-peek.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: WincPeek-Setup-x64
+          path: ${{ runner.temp }}/winc-peek-setup
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable artifact
         uses: actions/upload-artifact@v7
         with:
           name: winc-peek-windows-x64
