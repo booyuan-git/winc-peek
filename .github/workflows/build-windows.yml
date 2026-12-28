@@ -53,10 +53,9 @@ jobs:
       - name: Build WinUI 3 Settings app
         shell: pwsh
         run: |
-          dotnet restore settings-ui/WincPeek.Settings.csproj -r win-x64
           $out = "$env:RUNNER_TEMP\settings-out\"
           msbuild settings-ui/WincPeek.Settings.csproj `
-            /t:Publish `
+            '/t:Restore;Publish' `
             /p:Configuration=Release `
             /p:Platform=x64 `
             /p:RuntimeIdentifier=win-x64 `
