@@ -1,6 +1,17 @@
 diff --git a/crates/winc-app/src/app/input/mouse/target.rs b/crates/winc-app/src/app/input/mouse/target.rs
 --- a/crates/winc-app/src/app/input/mouse/target.rs	2026-12-28 11:31:51.525786814 +0000
 +++ b/crates/winc-app/src/app/input/mouse/target.rs	2026-12-29 08:25:37.589099574 +0000
+@@ -146,6 +146,10 @@
+         if self.panels.sidebar.visible {
+             client.push(l.splitter);
+         }
++        if self.one_off.preview {
++            client.push(self.one_off.open_default_rect);
++            client.push(self.one_off.open_winc_rect);
++        }
+         client.retain(|r| r.w > 0.0 && r.h > 0.0 && r.y < TOP_BAR_END && r.bottom() > 0.0);
+         client
+     }
 @@ -826,6 +826,12 @@
          // 插件面板在顶栏所在的一行里也不拖动窗口。
          if y < TOP_BAR_END && !l.plugin_panel.contains(x, y) {
