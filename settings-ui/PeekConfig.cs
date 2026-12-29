@@ -169,7 +169,7 @@ public sealed class PeekConfig
     }
 
     public static string WincConfigPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "winc", "config.json");
+        Path.Combine(ConfigDir, "winc", "config.json");
 
     public static string WincExePath
     {

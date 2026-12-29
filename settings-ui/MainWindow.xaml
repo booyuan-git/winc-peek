@@ -129,7 +129,7 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
                                     <TextBlock x:Name="WincThemeLabel" Text="Appearance mode" />
-                                    <TextBlock x:Name="WincThemeDesc" Text="Shares %APPDATA%\winc\config.json with installed Winc" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock x:Name="WincThemeDesc" Text="Stored separately in %APPDATA%\WincPeek\winc\config.json" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                                 <ComboBox x:Name="WincThemeCombo" Grid.Column="1" MinWidth="152" VerticalAlignment="Center">
                                     <ComboBoxItem x:Name="ThemeAutoItem" Content="Follow system" Tag="auto" />

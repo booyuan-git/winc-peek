@@ -92,7 +92,7 @@ public sealed partial class MainWindow : Window
         FormatSearchBox.PlaceholderText = "输入扩展名或文件名筛选，例如：zig, Dockerfile";
         WincSectionTitle.Text = "Winc 外观与预览";
         WincThemeLabel.Text = "外观模式";
-        WincThemeDesc.Text = "自动与已安装的 Winc 复用 %APPDATA%\\winc\\config.json";
+        WincThemeDesc.Text = "独立配置，不影响已安装的 Winc";
         ThemeAutoItem.Content = "跟随系统";
         ThemeLightItem.Content = "浅色";
         ThemeDarkItem.Content = "深色";
@@ -304,7 +304,17 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            Process.Start(new ProcessStartInfo(PeekConfig.WincExePath) { UseShellExecute = true });
+            Directory.CreateDirectory(PeekConfig.ConfigDir);
+            var psi = new ProcessStartInfo(PeekConfig.WincExePath) { UseShellExecute = false };
+            psi.Environment["APPDATA"] = PeekConfig.ConfigDir;
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrEmpty(localAppData))
+            {
+                var isolatedLocal = Path.Combine(localAppData, "WincPeek");
+                Directory.CreateDirectory(isolatedLocal);
+                psi.Environment["LOCALAPPDATA"] = isolatedLocal;
+            }
+            Process.Start(psi);
         }
         catch
         {

@@ -667,7 +667,8 @@ fn handle_toggle_preview(fg: HWND) {
     });
 }
 
-/// Spawns `winc.exe --preview "<path>"` from the sibling directory or `PATH`.
+/// Spawns `winc.exe --preview "<path>"` from the sibling directory or `PATH`
+/// with isolated `APPDATA` / `LOCALAPPDATA` so it never touches an installed Winc.
 fn spawn_preview(path: &Path) -> Option<Child> {
     let exe = std::env::current_exe()
         .ok()
@@ -675,7 +676,20 @@ fn spawn_preview(path: &Path) -> Option<Child> {
         .filter(|p| p.is_file())
         .unwrap_or_else(|| PathBuf::from("winc.exe"));
 
-    Command::new(exe).arg("--preview").arg(path).spawn().ok()
+    let mut cmd = Command::new(exe);
+    cmd.arg("--preview").arg(path);
+
+    let appdata = Config::config_dir();
+    let _ = std::fs::create_dir_all(&appdata);
+    cmd.env("APPDATA", &appdata);
+
+    if let Some(local_appdata) = std::env::var_os("LOCALAPPDATA") {
+        let isolated_local = PathBuf::from(local_appdata).join("WincPeek");
+        let _ = std::fs::create_dir_all(&isolated_local);
+        cmd.env("LOCALAPPDATA", isolated_local);
+    }
+
+    cmd.spawn().ok()
 }
 
 /// Finds the active `ShellTabWindowClass` child window inside a Windows 11 tabbed Explorer window.
