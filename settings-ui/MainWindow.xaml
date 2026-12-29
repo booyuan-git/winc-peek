@@ -128,10 +128,10 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock x:Name="WincThemeLabel" Text="Preview theme" />
+                                    <TextBlock x:Name="WincThemeLabel" Text="Appearance mode" />
                                     <TextBlock x:Name="WincThemeDesc" Text="Shares %APPDATA%\winc\config.json with installed Winc" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
-                                <ComboBox x:Name="WincThemeCombo" Grid.Column="1" MinWidth="136" VerticalAlignment="Center">
+                                <ComboBox x:Name="WincThemeCombo" Grid.Column="1" MinWidth="152" VerticalAlignment="Center">
                                     <ComboBoxItem x:Name="ThemeAutoItem" Content="Follow system" Tag="auto" />
                                     <ComboBoxItem x:Name="ThemeLightItem" Content="Light" Tag="light" />
                                     <ComboBoxItem x:Name="ThemeDarkItem" Content="Dark" Tag="dark" />
@@ -139,9 +139,19 @@
                             </Grid>
                             <MenuFlyoutSeparator Margin="-18,0" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <TextBlock x:Name="LightThemeLabel" Text="Light theme" VerticalAlignment="Center" />
+                                <ComboBox x:Name="LightThemeCombo" Grid.Column="1" MinWidth="152" VerticalAlignment="Center" />
+                            </Grid>
+                            <MenuFlyoutSeparator Margin="-18,0" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <TextBlock x:Name="DarkThemeLabel" Text="Dark theme" VerticalAlignment="Center" />
+                                <ComboBox x:Name="DarkThemeCombo" Grid.Column="1" MinWidth="152" VerticalAlignment="Center" />
+                            </Grid>
+                            <MenuFlyoutSeparator Margin="-18,0" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock x:Name="OpenWincLabel" Text="Fonts, syntax themes &amp; more" />
-                                    <TextBlock x:Name="OpenWincDesc" Text="Open the built-in Winc window to configure fonts and advanced settings" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock x:Name="OpenWincLabel" Text="Fonts &amp; advanced settings" />
+                                    <TextBlock x:Name="OpenWincDesc" Text="Open the built-in Winc window to configure fonts and editor preferences" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                                 <Button x:Name="OpenWincBtn" Grid.Column="1" Content="Open Winc" VerticalAlignment="Center" Click="OpenWincBtn_Click" />
                             </Grid>

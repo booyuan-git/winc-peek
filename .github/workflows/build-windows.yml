@@ -37,11 +37,13 @@ jobs:
         with:
           key: winc-peek-standalone-x64
 
-      - name: Apply stateless --preview patch to Winc submodule
+      - name: Apply stateless --preview and clean UI patches to Winc submodule
         shell: bash
         run: |
           git -C vendor/Winc apply --check ../../patches/0001-preview-mode.patch
           git -C vendor/Winc apply ../../patches/0001-preview-mode.patch
+          git -C vendor/Winc apply --check ../../patches/0002-clean-preview-ui.patch
+          git -C vendor/Winc apply ../../patches/0002-clean-preview-ui.patch
 
       - name: Build winc-peek daemon
         shell: bash

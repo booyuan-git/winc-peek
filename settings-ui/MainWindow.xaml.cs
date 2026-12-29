@@ -91,13 +91,15 @@ public sealed partial class MainWindow : Window
         AllFormatsHeader.Text = "查看全部支持格式（130 种语言 / 309 扩展名 / 102 特殊文件名）";
         FormatSearchBox.PlaceholderText = "输入扩展名或文件名筛选，例如：zig, Dockerfile";
         WincSectionTitle.Text = "Winc 外观与预览";
-        WincThemeLabel.Text = "预览主题";
+        WincThemeLabel.Text = "外观模式";
         WincThemeDesc.Text = "自动与已安装的 Winc 复用 %APPDATA%\\winc\\config.json";
         ThemeAutoItem.Content = "跟随系统";
         ThemeLightItem.Content = "浅色";
         ThemeDarkItem.Content = "深色";
-        OpenWincLabel.Text = "字体、配色与更多设置";
-        OpenWincDesc.Text = "直接拉起内置 Winc 窗口，使用其原生设置修改字体和主题";
+        LightThemeLabel.Text = "浅色主题";
+        DarkThemeLabel.Text = "深色主题";
+        OpenWincLabel.Text = "字体与更多设置";
+        OpenWincDesc.Text = "直接拉起内置 Winc 窗口，使用其原生设置修改字体和编辑器选项";
         OpenWincBtn.Content = "打开 Winc";
         OpenConfigBtn.Content = "打开配置目录";
         ExitBtn.Content = "退出程序";
@@ -105,8 +107,61 @@ public sealed partial class MainWindow : Window
         SaveBtn.Content = "保存并应用";
     }
 
+    private static readonly (string Id, string Zh, string En)[] LightThemes =
+    [
+        ("winc-day", "Winc 晴昼", "Winc Daylight"),
+        ("winc-paper", "Winc 宣纸", "Winc Rice Paper"),
+        ("sky", "晴空", "Clear Sky"),
+        ("paper", "素纸", "Plain Paper"),
+        ("vermilion", "朱砂", "Vermilion"),
+        ("mist", "晨雾", "Morning Mist"),
+        ("veil-snow", "雪幕", "Snow Veil"),
+        ("veil-linen", "纱幕", "Linen Veil"),
+    ];
+
+    private static readonly (string Id, string Zh, string En)[] DarkThemes =
+    [
+        ("winc-night", "Winc 夜航", "Winc Night Flight"),
+        ("winc-slate", "Winc 远山", "Winc Distant Hills"),
+        ("ink", "墨蓝", "Ink Blue"),
+        ("ember", "炭火", "Ember"),
+        ("midnight", "深夜", "Midnight"),
+        ("dusk", "暮紫", "Dusk"),
+        ("veil-night", "夜幕", "Night Veil"),
+        ("veil-umber", "檀幕", "Umber Veil"),
+    ];
+
+    private void PopulateThemeCombos()
+    {
+        LightThemeCombo.Items.Clear();
+        foreach (var (id, zh, en) in LightThemes)
+            LightThemeCombo.Items.Add(new ComboBoxItem { Content = _isZh ? zh : en, Tag = id });
+
+        DarkThemeCombo.Items.Clear();
+        foreach (var (id, zh, en) in DarkThemes)
+            DarkThemeCombo.Items.Add(new ComboBoxItem { Content = _isZh ? zh : en, Tag = id });
+    }
+
+    private static void SelectThemeById(ComboBox combo, string id)
+    {
+        for (var i = 0; i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is ComboBoxItem item && string.Equals(item.Tag as string, id, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedIndex = i;
+                return;
+            }
+        }
+        if (combo.Items.Count > 0)
+            combo.SelectedIndex = 0;
+    }
+
+    private static string SelectedThemeId(ComboBox combo, string fallback) =>
+        (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? fallback;
+
     private void LoadValues()
     {
+        PopulateThemeCombos();
         var cfg = PeekConfig.Load();
         EnabledToggle.IsOn = cfg.Enabled;
         ExplorerToggle.IsOn = cfg.Explorer;
@@ -121,12 +176,15 @@ public sealed partial class MainWindow : Window
         PdfCheck.IsChecked = cfg.PreviewPdf;
         OfficeCheck.IsChecked = cfg.PreviewOffice;
         CustomExtBox.Text = cfg.CustomExtensions;
-        WincThemeCombo.SelectedIndex = PeekConfig.LoadWincTheme() switch
+        var (mode, lightTheme, darkTheme) = PeekConfig.LoadWincThemes();
+        WincThemeCombo.SelectedIndex = mode switch
         {
             "light" => 1,
             "dark" => 2,
             _ => 0,
         };
+        SelectThemeById(LightThemeCombo, lightTheme);
+        SelectThemeById(DarkThemeCombo, darkTheme);
         UpdateExtensionsCardState();
     }
 
@@ -289,13 +347,16 @@ public sealed partial class MainWindow : Window
             CustomExtensions = CustomExtBox.Text.Trim(),
         };
         cfg.Save();
-        var theme = WincThemeCombo.SelectedIndex switch
+        var mode = WincThemeCombo.SelectedIndex switch
         {
             1 => "light",
             2 => "dark",
             _ => "auto",
         };
-        PeekConfig.SaveWincTheme(theme);
+        PeekConfig.SaveWincThemes(
+            mode,
+            SelectedThemeId(LightThemeCombo, "winc-day"),
+            SelectedThemeId(DarkThemeCombo, "winc-night"));
         PeekConfig.SetAutoStart(AutoStartToggle.IsOn);
         PeekConfig.NotifyDaemonReload();
         Close();

@@ -1,0 +1,105 @@
+diff --git a/crates/winc-app/src/view/bar_buttons.rs b/crates/winc-app/src/view/bar_buttons.rs
+index 2662a67cb..402ebc765 100644
+--- a/crates/winc-app/src/view/bar_buttons.rs
++++ b/crates/winc-app/src/view/bar_buttons.rs
+@@ -113,6 +113,9 @@ pub(super) fn draw_status_builtins(
+     bar: Rect,
+     right: &mut f32,
+ ) -> Vec<(Rect, Action)> {
++    if app.one_off.preview {
++        return Vec::new();
++    }
+     let mut hits = Vec::new();
+     for button in &STATUS {
+         let (share, _) = button.reveal(app);
+diff --git a/crates/winc-app/src/view/status.rs b/crates/winc-app/src/view/status.rs
+index cb90062e9..d27464ac9 100644
+--- a/crates/winc-app/src/view/status.rs
++++ b/crates/winc-app/src/view/status.rs
+@@ -493,7 +493,11 @@ pub(super) fn draw_status(app: &mut App, frame: &mut Frame<'_>) {
+             && doc.can_lock()
+             && !combined
+     });
+-    let lock_doc = shown.filter(|doc| doc.can_lock()).or(markdown_preview);
++    let lock_doc = if app.one_off.preview {
++        None
++    } else {
++        shown.filter(|doc| doc.can_lock()).or(markdown_preview)
++    };
+     let mut update_items = Vec::new();
+     if let Some(button) = update_button(app) {
+         update_items.push((StatusKey::Update, button.label, Some(StatusItem::Update)));
+diff --git a/crates/winc-app/src/view/workspace/sidebar.rs b/crates/winc-app/src/view/workspace/sidebar.rs
+index da91b3c8c..ddbf96ddf 100644
+--- a/crates/winc-app/src/view/workspace/sidebar.rs
++++ b/crates/winc-app/src/view/workspace/sidebar.rs
+@@ -1003,6 +1003,9 @@ fn tree_entry_color(app: &App, entry: &Entry) -> Color {
+ 
+ /// 绘制侧栏开关按钮；侧栏展开时图标显示为展开状态。
+ pub(in crate::view) fn draw_sidebar_button(app: &App, frame: &mut Frame<'_>) {
++    if app.one_off.preview {
++        return;
++    }
+     let p = &*app.palette;
+     let button = app.layout.sidebar_button;
+     let open = app.sidebar_open();
+diff --git a/crates/winc-app/src/view/workspace/top_bar.rs b/crates/winc-app/src/view/workspace/top_bar.rs
+index d3b4e9045..4a6875649 100644
+--- a/crates/winc-app/src/view/workspace/top_bar.rs
++++ b/crates/winc-app/src/view/workspace/top_bar.rs
+@@ -242,7 +242,7 @@ const TAB_NAV_WIDTH: f32 = 2.0 * BUTTON + TAB_NAV_GAP + TAB_NAV_TAIL;
+ 
+ /// 标签栏是否显示左端的「后退」「前进」按钮：未在设置中关闭且宽度足够不挤压标签与新建按钮。
+ fn shows_tab_nav(app: &App) -> bool {
+-    app.config.tab_bar_navigation != Some(false)
++    !app.one_off.preview && app.config.tab_bar_navigation != Some(false)
+         && app.layout.tabs.w >= TAB_NAV_WIDTH + TAB_WIDTH_MIN + BUTTON
+ }
+ 
+@@ -348,7 +348,9 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
+         });
+         ghosts.fold(last, f32::max).max(0.0)
+     };
+-    let new_tab = if overflow {
++    let new_tab = if app.one_off.preview {
++        Rect::default()
++    } else if overflow {
+         Rect::new(view.right() + 6.0, button_y, BUTTON, BUTTON)
+     } else {
+         Rect::new(area.x + content + trailing, button_y, BUTTON, BUTTON)
+@@ -557,15 +559,17 @@ fn draw_tabs(app: &mut App, frame: &mut Frame<'_>) {
+         }
+     }
+ 
+-    draw_button(
+-        frame,
+-        p,
+-        new_tab,
+-        area,
+-        app.pointer.hover == Hover::NewTab,
+-        app.overlays.menu_button == Some(MenuButton::NewTab),
+-    );
+-    icons::plus(frame, center(new_tab), 9.0, p.text_muted, area);
++    if !app.one_off.preview {
++        draw_button(
++            frame,
++            p,
++            new_tab,
++            area,
++            app.pointer.hover == Hover::NewTab,
++            app.overlays.menu_button == Some(MenuButton::NewTab),
++        );
++        icons::plus(frame, center(new_tab), 9.0, p.text_muted, area);
++    }
+     if let Some(list) = list {
+         // 菜单打开时按钮显示为按下状态。
+         let open = app.overlays.menu_button == Some(MenuButton::TabList);
+@@ -729,7 +733,7 @@ fn draw_tab(
+     } else {
+         p.text_muted
+     };
+-    let show_close = app.tab_close_button_visible();
++    let show_close = !app.one_off.preview && app.tab_close_button_visible();
+     let close = tab_close(tab);
+     if let Some((_, field)) = rename.as_mut().filter(|(id, _)| *id == doc.id) {
+         let field_rect = Rect::new(cx, tab.y + 2.0, (close.x - 4.0 - cx).max(0.0), tab.h - 4.0);

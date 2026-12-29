@@ -184,23 +184,31 @@ public sealed class PeekConfig
         }
     }
 
-    public static string LoadWincTheme()
+    public static (string Mode, string LightTheme, string DarkTheme) LoadWincThemes()
     {
         try
         {
             if (!File.Exists(WincConfigPath))
-                return "auto";
+                return ("auto", "winc-day", "winc-night");
             var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(WincConfigPath));
-            var theme = node?["theme"]?.GetValue<string>()?.ToLowerInvariant();
-            return theme is "light" or "dark" or "auto" ? theme : "auto";
+            var mode = node?["theme"]?.GetValue<string>()?.ToLowerInvariant();
+            if (mode is not ("light" or "dark" or "auto"))
+                mode = "auto";
+            var light = node?["lightTheme"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(light))
+                light = "winc-day";
+            var dark = node?["darkTheme"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(dark))
+                dark = "winc-night";
+            return (mode, light, dark);
         }
         catch
         {
-            return "auto";
+            return ("auto", "winc-day", "winc-night");
         }
     }
 
-    public static void SaveWincTheme(string theme)
+    public static void SaveWincThemes(string mode, string lightTheme, string darkTheme)
     {
         try
         {
@@ -216,7 +224,9 @@ public sealed class PeekConfig
             {
                 obj = new System.Text.Json.Nodes.JsonObject();
             }
-            obj["theme"] = theme;
+            obj["theme"] = mode;
+            obj["lightTheme"] = lightTheme;
+            obj["darkTheme"] = darkTheme;
             var opts = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
             File.WriteAllText(WincConfigPath, obj.ToJsonString(opts));
         }
