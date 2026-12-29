@@ -72,17 +72,15 @@ public sealed partial class MainWindow : Window
         TrayDesc.Text = "关闭后可随时再次启动 Winc Peek 打开设置界面";
         AutoStartLabel.Text = "开机自动启动";
         AutoStartDesc.Text = "登录 Windows 后在后台静默运行";
-        RegisterLabel.Text = "注册到 Windows 开始菜单";
-        RegisterDesc.Text = "添加开始菜单快捷方式与 App Paths 注册入口";
         FileTypesSectionTitle.Text = "文件关联（允许预览的类型）";
         AllFilesLabel.Text = "预览全部文件";
         AllFilesDesc.Text = "忽略下方扩展名过滤，对所有文件响应空格预览";
         MarkdownCheck.Content = "Markdown (.md, .markdown, .mdx)";
-        CodeCheck.Content = "代码与配置 (.rs, .py, .js, .ts, .json)";
+        CodeCheck.Content = "代码与配置（130 种 Winc 语言 / 309 扩展名）";
         TextCheck.Content = "文本与数据 (.txt, .log, .csv, .tsv)";
         ImagesCheck.Content = "图片与 SVG (.png, .jpg, .webp, .svg)";
         PdfCheck.Content = "PDF 文档 (.pdf)";
-        OfficeCheck.Content = "Office / 电子书 / 压缩包";
+        OfficeCheck.Content = "Office / 电子书 (.docx, .xlsx, .pptx, .epub)";
         CustomExtLabel.Text = "自定义扩展名（逗号或空格分隔）";
         CustomExtBox.PlaceholderText = "例如：vue, svelte, zig";
         WincSectionTitle.Text = "Winc 外观与预览";
@@ -108,7 +106,6 @@ public sealed partial class MainWindow : Window
         DesktopToggle.IsOn = cfg.Desktop;
         TrayToggle.IsOn = cfg.ShowTrayIcon;
         AutoStartToggle.IsOn = PeekConfig.IsAutoStartEnabled();
-        RegisterToggle.IsOn = PeekConfig.IsRegistered();
         AllFilesToggle.IsOn = cfg.AllFiles;
         MarkdownCheck.IsChecked = cfg.PreviewMarkdown;
         CodeCheck.IsChecked = cfg.PreviewCode;
@@ -199,7 +196,6 @@ public sealed partial class MainWindow : Window
         };
         PeekConfig.SaveWincTheme(theme);
         PeekConfig.SetAutoStart(AutoStartToggle.IsOn);
-        PeekConfig.SetRegistered(RegisterToggle.IsOn);
         PeekConfig.NotifyDaemonReload();
         Close();
     }

@@ -25,7 +25,7 @@ pub struct Config {
     pub preview_images: bool,
     /// Preview PDF documents.
     pub preview_pdf: bool,
-    /// Preview Office documents, EPUB, and ZIP archives.
+    /// Preview Office documents and EPUB e-books.
     pub preview_office: bool,
     /// Extra comma- or space-separated extensions (e.g. `"vue, svelte, zig"`).
     pub custom_extensions: String,
@@ -50,20 +50,15 @@ impl Default for Config {
     }
 }
 
-const MARKDOWN_EXTS: &[&str] = &["md", "markdown", "mdx"];
-const CODE_EXTS: &[&str] = &[
-    "rs", "py", "js", "mjs", "cjs", "ts", "mts", "cts", "tsx", "jsx", "json", "jsonc", "toml",
-    "yaml", "yml", "xml", "html", "htm", "css", "scss", "sass", "less", "c", "h", "cpp", "cc",
-    "cxx", "hpp", "hh", "cs", "go", "java", "kt", "kts", "swift", "sh", "bash", "zsh", "fish",
-    "ps1", "psm1", "bat", "cmd", "sql", "lua", "rb", "php", "ini", "cfg", "conf", "env",
-    "properties", "gradle", "cmake", "dockerfile", "gitignore", "editorconfig",
-];
+include!(concat!(env!("OUT_DIR"), "/winc_formats.rs"));
+
+const MARKDOWN_EXTS: &[&str] = &["md", "markdown", "mdx", "mdown", "mkd", "mkdn"];
 const TEXT_EXTS: &[&str] = &["txt", "log", "csv", "tsv", "tex", "bib", "org", "rst", "rtf"];
 const IMAGE_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "tif", "tiff",
 ];
 const PDF_EXTS: &[&str] = &["pdf"];
-const OFFICE_EXTS: &[&str] = &["docx", "xlsx", "pptx", "epub", "zip"];
+const OFFICE_EXTS: &[&str] = &["docx", "xlsx", "pptx", "epub"];
 
 impl Config {
     /// Returns `true` if `path` matches the configured preview file-extension rules.
@@ -74,6 +69,19 @@ impl Config {
         if self.all_files {
             return true;
         }
+
+        // Match special filenames recognized by Winc (e.g. Dockerfile, Makefile, .gitignore, LICENSE).
+        if self.preview_code
+            && let Some(name) = path.file_name().and_then(|n| n.to_str())
+        {
+            let lower = name.to_ascii_lowercase();
+            if WINC_SPECIAL_NAMES.contains(&lower.as_str())
+                || matches!(lower.as_str(), "license" | "readme" | "changelog")
+            {
+                return true;
+            }
+        }
+
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
@@ -81,24 +89,12 @@ impl Config {
             .unwrap_or_default();
 
         if ext.is_empty() {
-            // Allow common extensionless text/config files when text or code is enabled.
-            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                let lower = name.to_ascii_lowercase();
-                if self.preview_code
-                    && matches!(
-                        lower.as_str(),
-                        "dockerfile" | "makefile" | "cargo.lock" | "license" | "readme"
-                    )
-                {
-                    return true;
-                }
-            }
             return false;
         }
 
         let ext = ext.as_str();
         if (self.preview_markdown && MARKDOWN_EXTS.contains(&ext))
-            || (self.preview_code && CODE_EXTS.contains(&ext))
+            || (self.preview_code && WINC_CODE_EXTS.contains(&ext))
             || (self.preview_text && TEXT_EXTS.contains(&ext))
             || (self.preview_images && IMAGE_EXTS.contains(&ext))
             || (self.preview_pdf && PDF_EXTS.contains(&ext))

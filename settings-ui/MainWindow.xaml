@@ -68,23 +68,13 @@
                     </Border>
 
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="18,12">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock x:Name="AutoStartLabel" Text="Start with Windows" />
-                                    <TextBlock x:Name="AutoStartDesc" Text="Automatically launch silently on sign-in" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="AutoStartToggle" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
-                            </Grid>
-                            <MenuFlyoutSeparator Margin="-18,0" />
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock x:Name="RegisterLabel" Text="Register in Start Menu" />
-                                    <TextBlock x:Name="RegisterDesc" Text="Add Start Menu shortcut and Windows App Paths entry" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                                <ToggleSwitch x:Name="RegisterToggle" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
-                            </Grid>
-                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock x:Name="AutoStartLabel" Text="Start with Windows" />
+                                <TextBlock x:Name="AutoStartDesc" Text="Automatically launch silently on sign-in" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="AutoStartToggle" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" />
+                        </Grid>
                     </Border>
                 </StackPanel>
 
@@ -106,11 +96,11 @@
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
                                 <CheckBox x:Name="MarkdownCheck" Grid.Row="0" Grid.Column="0" Content="Markdown (.md, .mdx)" />
-                                <CheckBox x:Name="CodeCheck" Grid.Row="0" Grid.Column="1" Content="Code (.rs, .py, .js, .ts, .json)" />
+                                <CheckBox x:Name="CodeCheck" Grid.Row="0" Grid.Column="1" Content="Code &amp; config (130 Winc languages)" />
                                 <CheckBox x:Name="TextCheck" Grid.Row="1" Grid.Column="0" Content="Text &amp; Data (.txt, .log, .csv)" />
                                 <CheckBox x:Name="ImagesCheck" Grid.Row="1" Grid.Column="1" Content="Images &amp; SVG (.png, .jpg, .svg)" />
                                 <CheckBox x:Name="PdfCheck" Grid.Row="2" Grid.Column="0" Content="PDF (.pdf)" />
-                                <CheckBox x:Name="OfficeCheck" Grid.Row="2" Grid.Column="1" Content="Office / EPUB / ZIP" />
+                                <CheckBox x:Name="OfficeCheck" Grid.Row="2" Grid.Column="1" Content="Office &amp; EPUB (.docx, .xlsx, .pptx, .epub)" />
                             </Grid>
                             <StackPanel Spacing="6" Margin="0,4,0,0">
                                 <TextBlock x:Name="CustomExtLabel" Text="Custom extensions" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
