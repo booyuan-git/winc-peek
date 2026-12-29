@@ -564,10 +564,10 @@ fn create_font(face: &str, height: i32, bold: bool) -> HFONT {
             0,
             0,
             0,
-            1, // DEFAULT_CHARSET
-            0,
-            0,
-            5, // CLEARTYPE_QUALITY
+            windows::Win32::Graphics::Gdi::FONT_CHARSET(1), // DEFAULT_CHARSET
+            windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
+            windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
+            windows::Win32::Graphics::Gdi::FONT_QUALITY(5), // CLEARTYPE_QUALITY
             0,
             PCWSTR::from_raw(wide.as_ptr()),
         )
@@ -1449,7 +1449,7 @@ fn paint_window(hwnd: HWND) {
         );
         y += px(64, s);
 
-        let mut draw_section_title = |title: &str, yy: &mut i32| {
+        let draw_section_title = |title: &str, yy: &mut i32| {
             draw_text(
                 mem_dc,
                 st.font_section,
