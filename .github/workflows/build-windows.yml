@@ -47,6 +47,8 @@ jobs:
           git -C vendor/Winc apply ../../patches/0005-preview-enhancements.patch
           git -C vendor/Winc apply --check ../../patches/0006-fix-peek-buttons.patch
           git -C vendor/Winc apply ../../patches/0006-fix-peek-buttons.patch
+          git -C vendor/Winc apply --check ../../patches/0007-fix-peek-hover.patch
+          git -C vendor/Winc apply ../../patches/0007-fix-peek-hover.patch
           cp assets/winc-peek.ico vendor/Winc/crates/winc-app/assets/winc.ico
 
       - name: Build winc-peek daemon (with built-in native Settings UI)

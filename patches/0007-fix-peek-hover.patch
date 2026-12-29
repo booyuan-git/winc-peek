@@ -1,0 +1,51 @@
+diff --git a/crates/winc-app/src/app/input.rs b/crates/winc-app/src/app/input.rs
+--- a/crates/winc-app/src/app/input.rs	2026-12-29 10:41:24.836064179 +0000
++++ b/crates/winc-app/src/app/input.rs	2026-12-29 10:42:04.368708783 +0000
+@@ -67,7 +67,7 @@
+     /// 行列只对这一版文本有效。
+     pub(in crate::app) text_drag_doc: Option<(DocumentId, u64)>,
+     /// 鼠标是否在窗口内：移进来时置位，离开窗口时清除。
+-    pub(in crate::app) cursor_inside: bool,
++    pub(crate) cursor_inside: bool,
+ }
+ 
+ impl App {
+diff --git a/crates/winc-app/src/app/input/mouse/drag.rs b/crates/winc-app/src/app/input/mouse/drag.rs
+--- a/crates/winc-app/src/app/input/mouse/drag.rs	2026-12-29 10:41:24.833211706 +0000
++++ b/crates/winc-app/src/app/input/mouse/drag.rs	2026-12-29 10:42:04.369779388 +0000
+@@ -49,6 +49,14 @@
+             self.overlays.tooltip.lsp_dismissed = false;
+         }
+         let (old_x, old_y) = self.pointer.mouse;
++        if self.one_off.preview
++            && (self.one_off.open_default_rect.contains(old_x, old_y)
++                != self.one_off.open_default_rect.contains(x, y)
++                || self.one_off.open_winc_rect.contains(old_x, old_y)
++                    != self.one_off.open_winc_rect.contains(x, y))
++        {
++            self.request_redraw();
++        }
+         // 追溯卡片中的「查看提交」同样如此。
+         if let Some(card) = self.hits.blame_card
+             && card.open.contains(old_x, old_y) != card.open.contains(x, y)
+diff --git a/crates/winc-app/src/view/workspace/top_bar.rs b/crates/winc-app/src/view/workspace/top_bar.rs
+--- a/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 10:41:24.843418115 +0000
++++ b/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 10:42:04.370446942 +0000
+@@ -677,7 +677,7 @@
+     // Avoid colliding with the tab title when the window is narrow.
+     if def_rect.x <= app.layout.tabs.x + 140.0 {
+         if winc_rect.x > app.layout.tabs.x + 120.0 {
+-            let (mx, my) = app.pointer.mouse;
++            let (mx, my) = if app.pointer.cursor_inside { app.pointer.mouse } else { (-1.0, -1.0) };
+             let hovered = winc_rect.contains(mx, my);
+             let bg = if hovered { p.hover } else { p.tab_fill };
+             let border = if hovered { p.text_dim } else { p.border };
+@@ -693,7 +693,7 @@
+         return;
+     }
+ 
+-    let (mx, my) = app.pointer.mouse;
++    let (mx, my) = if app.pointer.cursor_inside { app.pointer.mouse } else { (-1.0, -1.0) };
+ 
+     // Primary button: "[external icon] 用 <App> 打开"
+     {
