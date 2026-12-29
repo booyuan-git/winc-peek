@@ -103,6 +103,15 @@ fn sync_hook_flags(cfg: &Config) {
 
 /// Starts the single-instance Spacebar quick-preview daemon.
 pub fn run() {
+    // Opt into Per-Monitor DPI v2 before creating any window so the native
+    // Settings UI renders crisply at physical resolution on HiDPI displays.
+    // SAFETY: Must be called before creating any window; failure is harmless on older Windows.
+    unsafe {
+        let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
+    }
+
     // SAFETY: Creating a named mutex for single-instance enforcement.
     let _mutex = unsafe { CreateMutexW(None, false, w!("Local\\WincPeekSingleton")) };
     // SAFETY: Checking `GetLastError` immediately after `CreateMutexW`.

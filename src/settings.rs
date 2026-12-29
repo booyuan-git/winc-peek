@@ -2360,25 +2360,6 @@ fn paint_window(hwnd: HWND) {
             rect: exit_rc,
             footer: true,
         });
-
-        let status = if st.saved_notice {
-            t("已自动保存并实时生效", "Saved & applied")
-        } else {
-            t("所有修改实时生效", "Changes apply immediately")
-        };
-        draw_text(
-            mem_dc,
-            st.font_caption,
-            p.secondary,
-            RECT {
-                left: exit_rc.right + px(12, s),
-                top: view_h,
-                right,
-                bottom: h,
-            },
-            status,
-            DT_SINGLELINE.0 | DT_RIGHT.0 | DT_VCENTER.0,
-        );
     });
 
     // Exclude visible child EDIT boxes to avoid flicker over native controls.
