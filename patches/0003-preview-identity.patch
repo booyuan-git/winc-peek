@@ -1,0 +1,77 @@
+diff --git a/crates/winc-app/src/app/git/worktree.rs b/crates/winc-app/src/app/git/worktree.rs
+index 43ed52272..35eb95634 100644
+--- a/crates/winc-app/src/app/git/worktree.rs
++++ b/crates/winc-app/src/app/git/worktree.rs
+@@ -279,6 +279,15 @@ impl App {
+     /// 附属工作树时后面接主工作树的名字（「feat-x — winc」），便于区分同一仓库的各个窗口。没有打开
+     /// 目录时为 `None`。
+     pub(in crate::app) fn window_title(&self) -> Option<String> {
++        if self.one_off.preview {
++            return Some(
++                self.editor
++                    .documents
++                    .first()
++                    .map(|doc| format!("{} — Winc Peek", doc.name()))
++                    .unwrap_or_else(|| "Winc Peek".to_owned()),
++            );
++        }
+         let name = self.editor.workspace.as_ref().map(|ws| ws.name.as_str())?;
+         let name = self
+             .session_path()
+diff --git a/crates/winc-app/src/app/input/mouse/click.rs b/crates/winc-app/src/app/input/mouse/click.rs
+index 5b14624b6..369c26f39 100644
+--- a/crates/winc-app/src/app/input/mouse/click.rs
++++ b/crates/winc-app/src/app/input/mouse/click.rs
+@@ -747,6 +747,7 @@ impl App {
+                     let was_active = self.editor.active == Some(index);
+                     let rename_terminal = double && terminal && self.pointer.modifiers.is_empty();
+                     let can_rename = !double
++                        && !self.one_off.preview
+                         && self.config.rename_on_tab_click != Some(false)
+                         && !preview
+                         && was_active
+diff --git a/crates/winc-app/src/app/lifecycle/events.rs b/crates/winc-app/src/app/lifecycle/events.rs
+index b8742b490..9eef88368 100644
+--- a/crates/winc-app/src/app/lifecycle/events.rs
++++ b/crates/winc-app/src/app/lifecycle/events.rs
+@@ -254,8 +254,10 @@ impl ApplicationHandler<UserEvent> for App {
+         self.window.handle = Some(window.clone());
+         // 同步快捷方式的 `System.AppUserModel.ID`，并清理旧版自定义图标残留。
+         #[cfg(windows)]
+-        if let Some(dir) = self.store.state_path.as_deref().and_then(Path::parent) {
+-            crate::windows::sync_shortcut_icon(dir);
++        if !self.one_off.preview {
++            if let Some(dir) = self.store.state_path.as_deref().and_then(Path::parent) {
++                crate::windows::sync_shortcut_icon(dir);
++            }
+         }
+         self.start_setup_intro();
+         self.note_window_frame();
+diff --git a/crates/winc-app/src/app/workspace/files.rs b/crates/winc-app/src/app/workspace/files.rs
+index 10d431a26..c7a14a57e 100644
+--- a/crates/winc-app/src/app/workspace/files.rs
++++ b/crates/winc-app/src/app/workspace/files.rs
+@@ -805,6 +805,9 @@ impl App {
+ 
+     /// 在标签栏对文档 `id` 进入内联重命名模式，默认选中不含扩展名的文件名主体。
+     pub(crate) fn open_tab_rename(&mut self, id: DocumentId) {
++        if self.one_off.preview {
++            return;
++        }
+         self.finish_tab_rename(true);
+         let Some(doc) = self.editor.document(id) else {
+             return;
+diff --git a/crates/winc-app/src/windows.rs b/crates/winc-app/src/windows.rs
+index 921f87307..f5eca541b 100644
+--- a/crates/winc-app/src/windows.rs
++++ b/crates/winc-app/src/windows.rs
+@@ -83,6 +83,9 @@ pub(crate) fn path_tag(dir: &Path) -> u64 {
+ /// （`DEEIX.Winc.Portable.<hash>`），使不同目录中的便携副本在任务栏各自独立分组，同时在
+ /// Scoop 联接目录升级后仍保持不变。
+ pub fn app_user_model_id() -> Cow<'static, str> {
++    if std::env::args_os().any(|arg| arg == "--preview") {
++        return Cow::Borrowed("booyuan.WincPeek.Preview");
++    }
+     let Some(dir) = winc_config::files::portable_dir() else {
+         return Cow::Borrowed(APP_USER_MODEL_ID);
+     };

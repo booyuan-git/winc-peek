@@ -46,9 +46,6 @@ Section "Main"
   nsExec::ExecToStack 'taskkill /F /IM winc-peek.exe'
   Pop $0
   Pop $1
-  nsExec::ExecToStack 'taskkill /F /IM WincPeek.Settings.exe'
-  Pop $0
-  Pop $1
   Sleep 300
 
   SetOutPath "$INSTDIR"
@@ -77,9 +74,6 @@ SectionEnd
 
 Section "Uninstall"
   nsExec::ExecToStack 'taskkill /F /IM winc-peek.exe'
-  Pop $0
-  Pop $1
-  nsExec::ExecToStack 'taskkill /F /IM WincPeek.Settings.exe'
   Pop $0
   Pop $1
   Sleep 300

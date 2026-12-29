@@ -52,13 +52,13 @@ impl Default for Config {
 
 include!(concat!(env!("OUT_DIR"), "/winc_formats.rs"));
 
-const MARKDOWN_EXTS: &[&str] = &["md", "markdown", "mdx", "mdown", "mkd", "mkdn"];
-const TEXT_EXTS: &[&str] = &["txt", "log", "csv", "tsv", "tex", "bib", "org", "rst", "rtf"];
-const IMAGE_EXTS: &[&str] = &[
+pub const MARKDOWN_EXTS: &[&str] = &["md", "markdown", "mdx", "mdown", "mkd", "mkdn"];
+pub const TEXT_EXTS: &[&str] = &["txt", "log", "csv", "tsv", "tex", "bib", "org", "rst", "rtf"];
+pub const IMAGE_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "tif", "tiff",
 ];
-const PDF_EXTS: &[&str] = &["pdf"];
-const OFFICE_EXTS: &[&str] = &["docx", "xlsx", "pptx", "epub"];
+pub const PDF_EXTS: &[&str] = &["pdf"];
+pub const OFFICE_EXTS: &[&str] = &["docx", "xlsx", "pptx", "epub"];
 
 impl Config {
     /// Returns `true` if `path` matches the configured preview file-extension rules.

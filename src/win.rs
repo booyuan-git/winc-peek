@@ -75,7 +75,6 @@ struct AppState {
     tray_icon: HICON,
     tray_added: bool,
     preview_child: Option<Child>,
-    settings_child: Option<Child>,
 }
 
 thread_local! {
@@ -211,6 +210,11 @@ pub fn run() {
             let _ = UnhookWindowsHookEx(hook);
         }
     }
+    STATE.with(|st| {
+        if let Some(mut child) = st.borrow_mut().preview_child.take() {
+            let _ = child.kill();
+        }
+    });
     remove_tray_icon();
 
     if com_ok {
@@ -331,48 +335,11 @@ fn reload_config() {
 }
 
 fn open_settings_app() {
-    // Reap exited settings process if closed.
-    STATE.with(|st| {
-        let mut st = st.borrow_mut();
-        if let Some(c) = st.settings_child.as_mut()
-            && !matches!(c.try_wait(), Ok(None))
-        {
-            st.settings_child = None;
-        }
+    let (hwnd, cfg) = STATE.with(|st| {
+        let st = st.borrow();
+        (st.main_hwnd, st.config.clone())
     });
-
-    // Try focusing an already-open Settings window by title.
-    let titles = [w!("Winc Peek 设置"), w!("Winc Peek Settings")];
-    for title in titles {
-        // SAFETY: Looking up top-level window by title.
-        if let Ok(hwnd) = unsafe { FindWindowW(None, title) }
-            && !hwnd.is_invalid()
-        {
-            // SAFETY: Bringing existing Settings window to the foreground.
-            unsafe {
-                let _ = SetForegroundWindow(hwnd);
-            }
-            return;
-        }
-    }
-
-    let settings_exe = std::env::current_exe().ok().and_then(|p| {
-        let dir = p.parent()?;
-        let nested = dir.join("settings").join("WincPeek.Settings.exe");
-        if nested.is_file() {
-            return Some(nested);
-        }
-        let sibling = dir.join("WincPeek.Settings.exe");
-        sibling.is_file().then_some(sibling)
-    });
-
-    if let Some(exe) = settings_exe
-        && let Ok(child) = Command::new(exe).spawn()
-    {
-        STATE.with(|st| {
-            st.borrow_mut().settings_child = Some(child);
-        });
-    }
+    crate::settings::open(hwnd, cfg);
 }
 
 fn show_tray_menu(hwnd: HWND) {
@@ -445,6 +412,15 @@ unsafe extern "system" fn main_wnd_proc(
     let taskbar_msg = TASKBAR_CREATED_MSG.load(Ordering::Acquire);
     if taskbar_msg != 0 && msg == taskbar_msg {
         update_tray_icon();
+        return LRESULT(0);
+    }
+    if msg == crate::settings::notify_settings_changed_msg() {
+        reload_config();
+        return LRESULT(0);
+    }
+    if msg == crate::settings::notify_quit_msg() {
+        // SAFETY: Exiting the background daemon cleanly.
+        unsafe { PostQuitMessage(0) };
         return LRESULT(0);
     }
 

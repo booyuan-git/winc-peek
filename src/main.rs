@@ -17,6 +17,9 @@ mod config;
 mod registry;
 
 #[cfg(windows)]
+mod settings;
+
+#[cfg(windows)]
 mod win;
 
 #[cfg(windows)]
