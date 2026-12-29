@@ -356,10 +356,15 @@ fn open_settings_app() {
         }
     }
 
-    let settings_exe = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("WincPeek.Settings.exe")))
-        .filter(|p| p.is_file());
+    let settings_exe = std::env::current_exe().ok().and_then(|p| {
+        let dir = p.parent()?;
+        let nested = dir.join("settings").join("WincPeek.Settings.exe");
+        if nested.is_file() {
+            return Some(nested);
+        }
+        let sibling = dir.join("WincPeek.Settings.exe");
+        sibling.is_file().then_some(sibling)
+    });
 
     if let Some(exe) = settings_exe
         && let Ok(child) = Command::new(exe).spawn()

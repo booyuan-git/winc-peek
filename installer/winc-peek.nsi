@@ -1,4 +1,4 @@
-; Winc Peek NSIS Installer Script (per-user, no UAC required)
+﻿; Winc Peek NSIS Installer Script (per-user, no UAC required)
 Unicode True
 !include "MUI2.nsh"
 

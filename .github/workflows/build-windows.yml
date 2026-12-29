@@ -75,8 +75,9 @@ jobs:
         shell: pwsh
         run: |
           $stage = Join-Path $env:RUNNER_TEMP "winc-peek-x64"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "$env:RUNNER_TEMP/settings-out/*" $stage -Recurse -Force
+          $settingsStage = Join-Path $stage "settings"
+          New-Item -ItemType Directory -Force -Path $settingsStage | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/settings-out/*" $settingsStage -Recurse -Force
           Copy-Item "target/$env:TARGET/release/winc-peek.exe" $stage -Force
           Copy-Item "vendor/Winc/target/$env:TARGET/release/winc.exe" $stage -Force
           Copy-Item "LICENSE" $stage -ErrorAction SilentlyContinue

@@ -36,15 +36,24 @@ public sealed partial class MainWindow : Window
             appWindow.SetIcon(iconPath);
         }
 
-        // Clean comfortable size with centered placement on primary display.
-        var size = new SizeInt32(660, 740);
+        // Scale logical DIPs to physical pixels so the window stays spacious on HiDPI monitors (125%–200%).
+        var dpi = GetDpiForWindow(hwnd);
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var area = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary).WorkArea;
+        var targetW = (int)Math.Round(720 * scale);
+        var targetH = (int)Math.Round(800 * scale);
+        var size = new SizeInt32(
+            Math.Min(targetW, Math.Max(480, area.Width - 40)),
+            Math.Min(targetH, Math.Max(480, area.Height - 40)));
         appWindow.Resize(size);
 
-        var area = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary).WorkArea;
         appWindow.Move(new PointInt32(
             area.X + Math.Max(0, (area.Width - size.Width) / 2),
             area.Y + Math.Max(0, (area.Height - size.Height) / 2)));
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     private void ApplyLocalization()
     {

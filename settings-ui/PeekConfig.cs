@@ -176,8 +176,11 @@ public sealed class PeekConfig
         get
         {
             var baseDir = AppContext.BaseDirectory;
-            var candidate = Path.Combine(baseDir, "winc.exe");
-            return File.Exists(candidate) ? candidate : "winc.exe";
+            var sibling = Path.Combine(baseDir, "winc.exe");
+            if (File.Exists(sibling)) return sibling;
+            var parent = Path.Combine(baseDir, "..", "winc.exe");
+            if (File.Exists(parent)) return Path.GetFullPath(parent);
+            return "winc.exe";
         }
     }
 

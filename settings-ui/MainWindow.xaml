@@ -21,7 +21,7 @@
 
         <!-- Scrollable Settings Cards -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel MaxWidth="620" Margin="28,8,28,24" Spacing="20">
+            <StackPanel MaxWidth="660" Margin="28,8,28,24" Spacing="20">
                 <!-- Header -->
                 <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,4">
                     <Image Source="ms-appx:///Assets/winc-peek.png" Width="52" Height="52" />
@@ -152,8 +152,8 @@
         </ScrollViewer>
 
         <!-- Action Footer Bar -->
-        <Border Grid.Row="2" Background="{ThemeResource LayerFillColorAltBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="28,14">
-            <Grid MaxWidth="620" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10">
+        <Border Grid.Row="2" Background="{ThemeResource LayerFillColorAltBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,14">
+            <Grid MaxWidth="660" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10">
                 <Button x:Name="OpenConfigBtn" Grid.Column="0" Content="Open Config" Click="OpenConfigBtn_Click" />
                 <Button x:Name="ExitBtn" Grid.Column="1" Content="Exit Peek" Click="ExitBtn_Click" />
                 <Button x:Name="CancelBtn" Grid.Column="3" Content="Cancel" MinWidth="84" Click="CancelBtn_Click" />
