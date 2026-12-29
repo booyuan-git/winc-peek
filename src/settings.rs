@@ -5,7 +5,6 @@
 
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::process::Command;
 
 use serde_json::{Map, Value};
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -86,6 +85,41 @@ const APPEARANCE_MODES: &[(&str, &str, &str)] = &[
     ("auto", "跟随系统", "Follow system"),
     ("light", "浅色", "Light"),
     ("dark", "深色", "Dark"),
+];
+
+const EDITOR_FONTS: &[(&str, &str, &str)] = &[
+    ("", "默认", "Default"),
+    ("Cascadia Mono", "Cascadia Mono", "Cascadia Mono"),
+    ("Cascadia Code", "Cascadia Code", "Cascadia Code"),
+    ("JetBrains Mono", "JetBrains Mono", "JetBrains Mono"),
+    ("Consolas", "Consolas", "Consolas"),
+    ("Fira Code", "Fira Code", "Fira Code"),
+    ("Source Code Pro", "Source Code Pro", "Source Code Pro"),
+    ("Sarasa Mono SC", "更纱黑体 (Sarasa Mono SC)", "Sarasa Mono SC"),
+];
+
+const FONT_SIZES: &[(&str, &str, &str)] = &[
+    ("", "默认", "Default"),
+    ("12", "12 px", "12 px"),
+    ("13", "13 px", "13 px"),
+    ("14", "14 px", "14 px"),
+    ("15", "15 px", "15 px"),
+    ("16", "16 px", "16 px"),
+    ("18", "18 px", "18 px"),
+    ("20", "20 px", "20 px"),
+    ("22", "22 px", "22 px"),
+    ("24", "24 px", "24 px"),
+];
+
+const LINE_HEIGHTS: &[(&str, &str, &str)] = &[
+    ("", "默认", "Default"),
+    ("1.2", "1.2", "1.2"),
+    ("1.3", "1.3", "1.3"),
+    ("1.4", "1.4", "1.4"),
+    ("1.5", "1.5", "1.5"),
+    ("1.6", "1.6", "1.6"),
+    ("1.8", "1.8", "1.8"),
+    ("2.0", "2.0", "2.0"),
 ];
 
 #[derive(Clone, Copy)]
@@ -173,7 +207,9 @@ enum HitId {
     ComboMode,
     ComboLight,
     ComboDark,
-    BtnOpenWinc,
+    ComboFont,
+    ComboFontSize,
+    ComboLineHeight,
     BtnOpenConfig,
     BtnExit,
 }
@@ -198,6 +234,9 @@ struct SettingsState {
     winc_mode: String,
     winc_light: String,
     winc_dark: String,
+    winc_font: String,
+    winc_font_size: String,
+    winc_line_height: String,
     formats_expanded: bool,
     format_search: String,
     scroll_y: i32,
@@ -321,6 +360,74 @@ fn save_winc_themes(mode: &str, light: &str, dark: &str) {
     obj.insert("theme".into(), Value::String(mode.to_owned()));
     obj.insert("lightTheme".into(), Value::String(light.to_owned()));
     obj.insert("darkTheme".into(), Value::String(dark.to_owned()));
+    if let Ok(json) = serde_json::to_string_pretty(&Value::Object(obj)) {
+        let _ = std::fs::write(&path, json);
+    }
+}
+
+fn load_winc_fonts() -> (String, String, String) {
+    let Ok(text) = std::fs::read_to_string(winc_config_path()) else {
+        return (String::new(), String::new(), String::new());
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&text) else {
+        return (String::new(), String::new(), String::new());
+    };
+    let Some(editor) = val.get("editor").and_then(Value::as_object) else {
+        return (String::new(), String::new(), String::new());
+    };
+    let font = editor
+        .get("font")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let size = editor
+        .get("size")
+        .and_then(Value::as_f64)
+        .map(|n| if n.fract() == 0.0 { format!("{}", n as i64) } else { format!("{n}") })
+        .unwrap_or_default();
+    let lh = editor
+        .get("lineHeight")
+        .and_then(Value::as_f64)
+        .map(|n| format!("{n:.1}"))
+        .unwrap_or_default();
+    (font, size, lh)
+}
+
+fn save_winc_fonts(font: &str, size: &str, line_height: &str) {
+    let path = winc_config_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let mut obj = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_else(Map::new);
+    let mut editor = obj
+        .get("editor")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_else(Map::new);
+    if font.is_empty() {
+        editor.remove("font");
+    } else {
+        editor.insert("font".into(), Value::String(font.to_owned()));
+    }
+    if let Ok(n) = size.parse::<f64>() {
+        editor.insert("size".into(), serde_json::json!(n));
+    } else {
+        editor.remove("size");
+    }
+    if let Ok(n) = line_height.parse::<f64>() {
+        editor.insert("lineHeight".into(), serde_json::json!(n));
+    } else {
+        editor.remove("lineHeight");
+    }
+    if editor.is_empty() {
+        obj.remove("editor");
+    } else {
+        obj.insert("editor".into(), Value::Object(editor));
+    }
     if let Ok(json) = serde_json::to_string_pretty(&Value::Object(obj)) {
         let _ = std::fs::write(&path, json);
     }
@@ -513,6 +620,7 @@ pub fn open(owner_hwnd: HWND, current_cfg: Config) {
     }
 
     let (winc_mode, winc_light, winc_dark) = load_winc_themes();
+    let (winc_font, winc_font_size, winc_line_height) = load_winc_fonts();
 
     let state = SettingsState {
         owner_hwnd,
@@ -527,6 +635,9 @@ pub fn open(owner_hwnd: HWND, current_cfg: Config) {
         winc_mode,
         winc_light,
         winc_dark,
+        winc_font,
+        winc_font_size,
+        winc_line_height,
         formats_expanded: false,
         format_search: String::new(),
         scroll_y: 0,
@@ -625,24 +736,6 @@ fn persist_and_notify(st: &mut SettingsState) {
             LPARAM(0),
         );
     }
-}
-
-fn open_winc_isolated() {
-    let exe = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("winc.exe")))
-        .filter(|p| p.is_file())
-        .unwrap_or_else(|| PathBuf::from("winc.exe"));
-    let mut cmd = Command::new(exe);
-    let appdata = Config::config_dir();
-    let _ = std::fs::create_dir_all(&appdata);
-    cmd.env("APPDATA", &appdata);
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let isolated = PathBuf::from(local).join("WincPeek");
-        let _ = std::fs::create_dir_all(&isolated);
-        cmd.env("LOCALAPPDATA", isolated);
-    }
-    let _ = cmd.spawn();
 }
 
 fn open_config_folder() {
@@ -903,7 +996,9 @@ fn handle_click(hwnd: HWND, x: i32, y: i32) {
         ComboMode(RECT, String, bool),
         ComboLight(RECT, String, bool),
         ComboDark(RECT, String, bool),
-        OpenWinc,
+        ComboFont(RECT, String, bool),
+        ComboFontSize(RECT, String, bool),
+        ComboLineHeight(RECT, String, bool),
         OpenConfig,
         Exit(HWND),
     }
@@ -981,7 +1076,9 @@ fn handle_click(hwnd: HWND, x: i32, y: i32) {
             HitId::ComboMode => return Action::ComboMode(rect, st.winc_mode.clone(), st.is_zh),
             HitId::ComboLight => return Action::ComboLight(rect, st.winc_light.clone(), st.is_zh),
             HitId::ComboDark => return Action::ComboDark(rect, st.winc_dark.clone(), st.is_zh),
-            HitId::BtnOpenWinc => return Action::OpenWinc,
+            HitId::ComboFont => return Action::ComboFont(rect, st.winc_font.clone(), st.is_zh),
+            HitId::ComboFontSize => return Action::ComboFontSize(rect, st.winc_font_size.clone(), st.is_zh),
+            HitId::ComboLineHeight => return Action::ComboLineHeight(rect, st.winc_line_height.clone(), st.is_zh),
             HitId::BtnOpenConfig => return Action::OpenConfig,
             HitId::BtnExit => return Action::Exit(st.owner_hwnd),
             _ => {}
@@ -1023,7 +1120,39 @@ fn handle_click(hwnd: HWND, x: i32, y: i32) {
                 });
             }
         }
-        Action::OpenWinc => open_winc_isolated(),
+        Action::ComboFont(rect, cur, zh) => {
+            if let Some(chosen) = show_theme_menu(hwnd, rect, EDITOR_FONTS, &cur, zh) {
+                SETTINGS.with(|s| {
+                    if let Some(st) = s.borrow_mut().as_mut() {
+                        st.winc_font = chosen;
+                        save_winc_fonts(&st.winc_font, &st.winc_font_size, &st.winc_line_height);
+                        st.saved_notice = true;
+                    }
+                });
+            }
+        }
+        Action::ComboFontSize(rect, cur, zh) => {
+            if let Some(chosen) = show_theme_menu(hwnd, rect, FONT_SIZES, &cur, zh) {
+                SETTINGS.with(|s| {
+                    if let Some(st) = s.borrow_mut().as_mut() {
+                        st.winc_font_size = chosen;
+                        save_winc_fonts(&st.winc_font, &st.winc_font_size, &st.winc_line_height);
+                        st.saved_notice = true;
+                    }
+                });
+            }
+        }
+        Action::ComboLineHeight(rect, cur, zh) => {
+            if let Some(chosen) = show_theme_menu(hwnd, rect, LINE_HEIGHTS, &cur, zh) {
+                SETTINGS.with(|s| {
+                    if let Some(st) = s.borrow_mut().as_mut() {
+                        st.winc_line_height = chosen;
+                        save_winc_fonts(&st.winc_font, &st.winc_font_size, &st.winc_line_height);
+                        st.saved_notice = true;
+                    }
+                });
+            }
+        }
         Action::OpenConfig => open_config_folder(),
         Action::Exit(owner) => unsafe {
             let _ = PostMessageW(Some(owner), WM_APP_QUIT_FROM_SETTINGS, WPARAM(0), LPARAM(0));
@@ -2065,7 +2194,7 @@ fn paint_window(hwnd: HWND) {
 
         // --- Winc Appearance ---
         draw_section_title(t("Winc 外观与预览", "Winc Appearance"), &mut y);
-        let app_h = r_tall + r_h + r_h + r_tall;
+        let app_h = r_tall + r_h * 5;
         canvas.rounded_rect(
             RECT {
                 left,
@@ -2215,58 +2344,61 @@ fn paint_window(hwnd: HWND) {
             p.divider,
         );
 
-        let ry = y + r_tall + r_h * 2;
-        let btn_w = px(96, s);
-        draw_text(
-            mem_dc,
-            st.font_body,
-            p.text,
-            RECT {
-                left: left + px(18, s),
-                top: ry + px(8, s),
-                right: right - px(28, s) - btn_w,
-                bottom: ry + px(30, s),
-            },
-            t("字体与更多设置", "Fonts & advanced settings"),
-            DT_SINGLELINE.0 | DT_LEFT.0 | DT_VCENTER.0 | DT_END_ELLIPSIS.0,
-        );
-        draw_text(
-            mem_dc,
-            st.font_caption,
-            p.secondary,
-            RECT {
-                left: left + px(18, s),
-                top: ry + px(29, s),
-                right: right - px(28, s) - btn_w,
-                bottom: ry + px(48, s),
-            },
-            t(
-                "拉起内置 Winc 窗口修改字体和编辑器选项",
-                "Open built-in Winc to configure fonts and editor options",
-            ),
-            DT_SINGLELINE.0 | DT_LEFT.0 | DT_VCENTER.0 | DT_END_ELLIPSIS.0,
-        );
-        let open_btn_rc = RECT {
-            left: right - px(18, s) - btn_w,
-            top: ry + (r_tall - combo_h) / 2,
-            right: right - px(18, s),
-            bottom: ry + (r_tall + combo_h) / 2,
-        };
-        draw_button(
+        let font_lbl = theme_label(EDITOR_FONTS, &st.winc_font, zh);
+        let size_lbl = theme_label(FONT_SIZES, &st.winc_font_size, zh);
+        let lh_lbl = theme_label(LINE_HEIGHTS, &st.winc_line_height, zh);
+
+        draw_combo_row(
             &mut canvas,
-            mem_dc,
-            &p,
-            st.font_body,
-            open_btn_rc,
-            t("打开 Winc", "Open Winc"),
-            st.hover == Some(HitId::BtnOpenWinc),
-            s,
+            &mut st.hits,
+            y + r_tall + r_h * 2,
+            r_h,
+            t("代码字体", "Editor font"),
+            None,
+            &font_lbl,
+            HitId::ComboFont,
+            st.hover,
         );
-        st.hits.push(HitRect {
-            id: HitId::BtnOpenWinc,
-            rect: open_btn_rc,
-            footer: false,
-        });
+        canvas.fill_rect(
+            RECT {
+                left,
+                top: y + r_tall + r_h * 3,
+                right,
+                bottom: y + r_tall + r_h * 3 + 1,
+            },
+            p.divider,
+        );
+        draw_combo_row(
+            &mut canvas,
+            &mut st.hits,
+            y + r_tall + r_h * 3,
+            r_h,
+            t("字号", "Font size"),
+            None,
+            &size_lbl,
+            HitId::ComboFontSize,
+            st.hover,
+        );
+        canvas.fill_rect(
+            RECT {
+                left,
+                top: y + r_tall + r_h * 4,
+                right,
+                bottom: y + r_tall + r_h * 4 + 1,
+            },
+            p.divider,
+        );
+        draw_combo_row(
+            &mut canvas,
+            &mut st.hits,
+            y + r_tall + r_h * 4,
+            r_h,
+            t("行高", "Line height"),
+            None,
+            &lh_lbl,
+            HitId::ComboLineHeight,
+            st.hover,
+        );
         y += app_h + px(24, s);
 
         st.content_h = y + st.scroll_y;
