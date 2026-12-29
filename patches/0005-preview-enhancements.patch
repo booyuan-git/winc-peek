@@ -1,0 +1,399 @@
+diff --git a/crates/winc-app/src/app/lifecycle/one_off.rs b/crates/winc-app/src/app/lifecycle/one_off.rs
+--- a/crates/winc-app/src/app/lifecycle/one_off.rs	2026-12-29 07:46:01.737562387 +0000
++++ b/crates/winc-app/src/app/lifecycle/one_off.rs	2026-12-29 07:44:48.720349742 +0000
+@@ -31,6 +31,12 @@
+     pub waiting: Option<HashSet<DocumentId>>,
+     /// 是否为 `--preview` 无状态快速预览模式：按裸 `Esc` 直接关闭窗口。
+     pub preview: bool,
++    /// 预览模式右上角「用默认应用打开」按钮区域。
++    pub open_default_rect: cpui_render::Rect,
++    /// 预览模式右上角「在 Winc 中打开」按钮区域。
++    pub open_winc_rect: cpui_render::Rect,
++    /// 当前文件扩展名对应的默认程序名缓存。
++    pub default_app_label: Option<(String, Option<String>)>,
+     /// `--wait` 仍在后台比较的命令行 `--diff` 的对数：各对打开标签或读取失败之前继续等待。
+     pending: usize,
+     /// 等待的标签已全部关闭、退出尚未开始：处理完当前事件后退出（见 [`App::finish_waiting`]）。
+@@ -68,10 +74,12 @@
+     pub(crate) fn start_one_off(&mut self, args: &Args) {
+         self.one_off.preview = args.preview;
+         if args.preview
+-            && self
+-                .editor
+-                .active()
+-                .is_some_and(|d| d.preview_kind() == Some(winc_editor::PreviewKind::Markdown))
++            && self.editor.active().is_some_and(|d| {
++                matches!(
++                    d.preview_kind(),
++                    Some(winc_editor::PreviewKind::Markdown | winc_editor::PreviewKind::Table)
++                )
++            })
+         {
+             self.set_preview_mode(winc_editor::PreviewMode::Preview);
+         }
+diff --git a/crates/winc-app/src/app.rs b/crates/winc-app/src/app.rs
+--- a/crates/winc-app/src/app.rs	2026-12-29 07:46:01.689026793 +0000
++++ b/crates/winc-app/src/app.rs	2026-12-29 07:44:48.721485584 +0000
+@@ -717,6 +717,12 @@
+     },
+     /// 在表格中拖选单元格（`App::drag_table`）。
+     TableCells,
++    /// 在表格列头拖动调整列宽（`App::drag_table_column`）。
++    TableColumn {
++        column: usize,
++        start_x: f32,
++        start_width: f32,
++    },
+     /// 拖动图片预览中的图片（`App::drag_picture`）；`at` 是上一次的鼠标位置（窗口坐标）。
+     Picture {
+         at: (f32, f32),
+diff --git a/crates/winc-app/src/app/preview/tables.rs b/crates/winc-app/src/app/preview/tables.rs
+--- a/crates/winc-app/src/app/preview/tables.rs	2026-12-29 07:46:01.697027586 +0000
++++ b/crates/winc-app/src/app/preview/tables.rs	2026-12-29 07:44:48.722179851 +0000
+@@ -272,7 +272,56 @@
+     ///
+     /// 底部的工作表标签换工作表；单元格、行号、列名选中该格、整行、整列，按着 `⇧` 时从原来
+     /// 的起点扩大到该处；按在单元格上可以拖着选。点在当前格的卡片上不改选区。
++    /// 返回鼠标 (`x`, `y`) 命中的表格列头右边界对应的列号（容差 ±5px）。
++    pub(crate) fn table_column_edge_at(&self, x: f32, y: f32) -> Option<usize> {
++        let layout = &self.preview.table_layout;
++        if !layout.header.contains(x, y) || layout.edges.len() < 2 {
++            return None;
++        }
++        let view = self.editor.active().and_then(|d| d.table.as_deref())?;
++        let sx = view.scroll.0.clamp(0.0, layout.max_scroll.0);
++        let content_x = x - layout.body.x + sx;
++        for (i, edge) in layout.edges.iter().enumerate().skip(1) {
++            if (edge - content_x).abs() <= 5.0 {
++                return Some(i - 1);
++            }
++        }
++        None
++    }
++
++    /// 拖动表格列头分割线实时调整列宽。
++    pub(crate) fn drag_table_column(
++        &mut self,
++        column: usize,
++        start_x: f32,
++        start_width: f32,
++        x: f32,
++    ) {
++        let new_width = (start_width + (x - start_x)).clamp(64.0, 1200.0);
++        if let Some((_, widths)) = self.preview.table_layout.widths.as_mut()
++            && let Some(w) = widths.get_mut(column)
++        {
++            *w = new_width;
++            self.request_redraw();
++        }
++    }
++
+     pub(crate) fn click_table(&mut self, x: f32, y: f32) -> bool {
++        if let Some(column) = self.table_column_edge_at(x, y) {
++            let start_width = self
++                .preview
++                .table_layout
++                .widths
++                .as_ref()
++                .and_then(|(_, widths)| widths.get(column).copied())
++                .unwrap_or(120.0);
++            self.pointer.drag = Drag::TableColumn {
++                column,
++                start_x: x,
++                start_width,
++            };
++            return true;
++        }
+         if self.preview.table_layout.clear_filters_btn.contains(x, y) {
+             self.clear_table_filters();
+             return true;
+diff --git a/crates/winc-app/src/app/input/mouse/drag.rs b/crates/winc-app/src/app/input/mouse/drag.rs
+--- a/crates/winc-app/src/app/input/mouse/drag.rs	2026-12-29 07:46:01.693027190 +0000
++++ b/crates/winc-app/src/app/input/mouse/drag.rs	2026-12-29 07:44:48.723965817 +0000
+@@ -688,6 +688,11 @@
+                 }
+             }
+             Drag::TableCells => self.drag_table(x, y),
++            Drag::TableColumn {
++                column,
++                start_x,
++                start_width,
++            } => self.drag_table_column(column, start_x, start_width, x),
+             Drag::Field => {
+                 if let Some(field) = self.focused_field() {
+                     let pos = field.view.position_at_point(x, y);
+diff --git a/crates/winc-app/src/app/input/mouse/cursor.rs b/crates/winc-app/src/app/input/mouse/cursor.rs
+--- a/crates/winc-app/src/app/input/mouse/cursor.rs	2026-12-29 07:46:01.693027190 +0000
++++ b/crates/winc-app/src/app/input/mouse/cursor.rs	2026-12-29 07:44:48.724664488 +0000
+@@ -28,7 +28,11 @@
+             self.set_cursor_icon(CursorIcon::Text);
+             return;
+         }
+-        if matches!(self.pointer.drag, Drag::DiffSplit { .. }) {
++        if matches!(
++            self.pointer.drag,
++            Drag::DiffSplit { .. } | Drag::TableColumn { .. }
++        ) || self.table_column_edge_at(x, y).is_some()
++        {
+             self.set_cursor_icon(CursorIcon::ColResize);
+             return;
+         }
+diff --git a/crates/winc-app/src/app/workspace/loading.rs b/crates/winc-app/src/app/workspace/loading.rs
+--- a/crates/winc-app/src/app/workspace/loading.rs	2026-12-29 07:46:01.697027586 +0000
++++ b/crates/winc-app/src/app/workspace/loading.rs	2026-12-29 07:44:48.724980188 +0000
+@@ -158,6 +158,42 @@
+                 self.disk.loads.since = None;
+             }
+             self.accept_loaded_file(id, loaded);
++            if self.one_off.preview
++                && let Some(index) = self.editor.index_of(id)
++                && matches!(
++                    self.editor.documents[index].unsupported,
++                    Some(winc_editor::Unsupported::Binary(_))
++                )
++            {
++                let is_text_like = self.editor.documents[index]
++                    .path
++                    .as_deref()
++                    .and_then(|p| p.extension())
++                    .and_then(|e| e.to_str())
++                    .is_some_and(|e| {
++                        matches!(
++                            e.to_ascii_lowercase().as_str(),
++                            "log"
++                                | "txt"
++                                | "out"
++                                | "err"
++                                | "csv"
++                                | "tsv"
++                                | "md"
++                                | "markdown"
++                                | "json"
++                                | "yaml"
++                                | "yml"
++                                | "toml"
++                                | "ini"
++                                | "cfg"
++                                | "conf"
++                        )
++                    });
++                if is_text_like && self.editor.reopen(index, true) {
++                    self.load_active_in_background();
++                }
++            }
+         }
+         // 已关闭的标签不再等待读取结果。
+         let editor = &self.editor;
+diff --git a/crates/winc-app/src/windows/browser.rs b/crates/winc-app/src/windows/browser.rs
+--- a/crates/winc-app/src/windows/browser.rs	2026-12-29 07:46:01.701027982 +0000
++++ b/crates/winc-app/src/windows/browser.rs	2026-12-29 07:44:48.725185426 +0000
+@@ -44,6 +44,20 @@
+     crate::system::open_with_default_app(path)
+ }
+ 
++/// 返回文件扩展名在 Windows 中关联的默认程序友好名称（如 `"Microsoft Excel"`、`"记事本"`）。
++pub(crate) fn default_app_name(path: &Path) -> Option<String> {
++    let ext = path.extension()?.to_str()?;
++    if ext.is_empty() {
++        return None;
++    }
++    let dot_ext = format!(".{ext}");
++    associated_string(
++        &dot_ext,
++        0,
++        windows_sys::Win32::UI::Shell::ASSOCSTR_FRIENDLYAPPNAME,
++    )
++}
++
+ fn associated_string(association: &str, flags: ASSOCF, kind: ASSOCSTR) -> Option<String> {
+     let association: Vec<u16> = association.encode_utf16().chain([0]).collect();
+     let flags = flags | ASSOCF_INIT_IGNOREUNKNOWN | ASSOCF_NOTRUNCATE;
+diff --git a/crates/winc-app/src/windows.rs b/crates/winc-app/src/windows.rs
+--- a/crates/winc-app/src/windows.rs	2026-12-29 07:46:01.732821090 +0000
++++ b/crates/winc-app/src/windows.rs	2026-12-29 07:46:01.313781417 +0000
+@@ -24,7 +24,7 @@
+ mod theme;
+ mod touch;
+ 
+-pub(crate) use browser::{open_in_browser, shell_open};
++pub(crate) use browser::{default_app_name, open_in_browser, shell_open};
+ #[cfg_attr(test, allow(unused_imports))]
+ pub(crate) use clipboard::{ClipboardImage, clipboard_has_image, clipboard_image};
+ pub use cloak::{set_cloaked, show_cloaked};
+diff --git a/crates/winc-app/src/view/workspace/top_bar.rs b/crates/winc-app/src/view/workspace/top_bar.rs
+--- a/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 07:46:01.726953035 +0000
++++ b/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 07:46:01.314477963 +0000
+@@ -592,6 +592,7 @@
+     app.hits.tabs = hits;
+     crate::view::bar_buttons::draw_toolbar(app, frame);
+     draw_preview_button(app, frame);
++    draw_peek_actions(app, frame);
+     crate::view::bar_buttons::draw_placed_buttons(
+         app,
+         frame,
+@@ -601,6 +602,88 @@
+     draw_terminal_return(app, frame);
+ }
+ 
++/// 预览模式下在右上角绘制「用默认程序打开」与「在 Winc 中打开」按钮。
++fn draw_peek_actions(app: &mut App, frame: &mut Frame<'_>) {
++    app.one_off.open_default_rect = Rect::default();
++    app.one_off.open_winc_rect = Rect::default();
++    if !app.one_off.preview {
++        return;
++    }
++    let Some(path) = app
++        .editor
++        .active()
++        .and_then(|d| d.path.clone())
++    else {
++        return;
++    };
++    let ext_key = path
++        .extension()
++        .and_then(|e| e.to_str())
++        .unwrap_or_default()
++        .to_ascii_lowercase();
++    let app_name = match &app.one_off.default_app_label {
++        Some((k, name)) if *k == ext_key => name.clone(),
++        _ => {
++            #[cfg(windows)]
++            let name = crate::windows::default_app_name(&path);
++            #[cfg(not(windows))]
++            let name: Option<String> = None;
++            app.one_off.default_app_label = Some((ext_key, name.clone()));
++            name
++        }
++    };
++
++    let zh = winc_i18n::locale() == winc_i18n::Locale::ZhCn;
++    let default_label = match app_name.as_deref().filter(|s| !s.trim().is_empty()) {
++        Some(name) if zh => format!("用 {name} 打开"),
++        Some(name) => format!("Open with {name}"),
++        None if zh => "默认应用打开".to_owned(),
++        None => "Open default".to_owned(),
++    };
++    let winc_label = if zh { "Winc" } else { "Winc" };
++
++    let font = cpui_render::Font::ui(app.fonts.ui);
++    let p = &*app.palette;
++    let bar = app.layout.top_bar;
++    let h = 24.0_f32;
++    let y = bar.y + (bar.h - h) * 0.5;
++    let mut right = if app.layout.preview.w > 0.0 {
++        app.layout.preview.x - 8.0
++    } else {
++        bar.right() - 8.0
++    };
++
++    let winc_w = (frame.measure(font, winc_label) + 18.0).max(46.0);
++    let winc_rect = Rect::new(right - winc_w, y, winc_w, h);
++    right = winc_rect.x - 6.0;
++
++    let def_w = (frame.measure(font, &default_label) + 18.0).clamp(64.0, 220.0);
++    let def_rect = Rect::new(right - def_w, y, def_w, h);
++
++    if def_rect.x <= app.layout.tabs.x + 120.0 {
++        return;
++    }
++
++    let (mx, my) = app.pointer.mouse;
++    for (rect, label) in [(def_rect, default_label.as_str()), (winc_rect, winc_label)] {
++        let hovered = rect.contains(mx, my);
++        let bg = if hovered { p.hover } else { p.tab_fill };
++        frame.rect_clipped(rect, 5.0, bg, bar);
++        let tw = frame.measure(font, label);
++        let tx = rect.x + ((rect.w - tw) * 0.5).max(6.0);
++        let ty = rect.y + (rect.h + app.fonts.ui * 0.72) * 0.5;
++        frame.text(
++            font,
++            (tx, ty),
++            label,
++            if hovered { p.text } else { p.text_muted },
++            rect.intersect(bar),
++        );
++    }
++    app.one_off.open_default_rect = def_rect;
++    app.one_off.open_winc_rect = winc_rect;
++}
++
+ /// 当前标签是终端或日志时，绘制标签栏右端的「移至面板」按钮（`Layout::terminal_return`）。
+ fn draw_terminal_return(app: &App, frame: &mut Frame<'_>) {
+     let button = app.layout.terminal_return;
+diff --git a/crates/winc-app/src/app/input/mouse/click.rs b/crates/winc-app/src/app/input/mouse/click.rs
+--- a/crates/winc-app/src/app/input/mouse/click.rs	2026-12-29 07:46:01.732821090 +0000
++++ b/crates/winc-app/src/app/input/mouse/click.rs	2026-12-29 07:44:48.729972445 +0000
+@@ -501,6 +501,73 @@
+         self.reset_blink();
+         self.request_redraw();
+ 
++        if self.one_off.preview {
++            if self.one_off.open_default_rect.contains(x, y) {
++                if let Some(path) = self.editor.active().and_then(|d| d.path.clone()) {
++                    self.open_with_default_app(&path);
++                    self.request_quit();
++                }
++                return;
++            }
++            if self.one_off.open_winc_rect.contains(x, y) {
++                if let Some(path) = self.editor.active().and_then(|d| d.path.clone()) {
++                    let mut exe = None;
++                    if let Some(paths) = std::env::var_os("PATH") {
++                        for dir in std::env::split_paths(&paths) {
++                            let lower = dir.to_string_lossy().to_ascii_lowercase();
++                            if lower.contains("wincpeek") {
++                                continue;
++                            }
++                            let candidate = dir.join("winc.exe");
++                            if candidate.is_file() {
++                                exe = Some((candidate, false));
++                                break;
++                            }
++                        }
++                    }
++                    if exe.is_none() {
++                        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
++                            let mut base = std::path::PathBuf::from(local);
++                            if base.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WincPeek")) {
++                                base.pop();
++                            }
++                            for rel in ["Programs\\Winc\\winc.exe", "Programs\\winc\\winc.exe"] {
++                                let candidate = base.join(rel);
++                                if candidate.is_file() {
++                                    exe = Some((candidate, false));
++                                    break;
++                                }
++                            }
++                        }
++                    }
++                    let (target_exe, is_bundled) = exe
++                        .or_else(|| std::env::current_exe().ok().map(|p| (p, true)))
++                        .unwrap_or_else(|| (std::path::PathBuf::from("winc.exe"), true));
++                    let mut cmd = std::process::Command::new(target_exe);
++                    cmd.arg(&path);
++                    if !is_bundled {
++                        if let Some(appdata) = std::env::var_os("APPDATA") {
++                            let mut p = std::path::PathBuf::from(appdata);
++                            if p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WincPeek")) {
++                                p.pop();
++                                cmd.env("APPDATA", p);
++                            }
++                        }
++                        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
++                            let mut p = std::path::PathBuf::from(local);
++                            if p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("WincPeek")) {
++                                p.pop();
++                                cmd.env("LOCALAPPDATA", p);
++                            }
++                        }
++                    }
++                    let _ = cmd.spawn();
++                    self.request_quit();
++                }
++                return;
++            }
++        }
++
+         // 改动卡片：点按钮执行；点卡片里的其他位置什么都不做；点卡片外面关掉卡片，
+         // 该事件仍然向下传递。
+         if let Some(card) = self.hits.changes_card {
