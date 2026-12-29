@@ -1,0 +1,317 @@
+diff --git a/crates/winc-theme/src/palettes.rs b/crates/winc-theme/src/palettes.rs
+--- a/crates/winc-theme/src/palettes.rs	2026-12-28 11:31:51.022776914 +0000
++++ b/crates/winc-theme/src/palettes.rs	2026-12-29 11:34:21.526640484 +0000
+@@ -534,3 +534,247 @@
+         hex(0xC8C8CA),
+     ],
+ };
++
++/// 「VS Code Light+」：MIT 协议经典浅色配色。
++pub static VSCODE_LIGHT_PLUS: Palette = Palette::build(VSCODE_LIGHT_PLUS_TOKENS);
++
++pub(super) const VSCODE_LIGHT_PLUS_TOKENS: Tokens = Tokens {
++    dark: false,
++    frame: hex(0xF3F3F3),
++    card: hex(0xFFFFFF),
++    popup: hex(0xF8F8F8),
++    text: hex(0x1F1F1F),
++    text_muted: hex(0x616161),
++    text_dim: hex(0x9E9E9E),
++    accent: hex(0x005FB8),
++    accent_fill: hex(0x005FB8),
++    selection: hex(0xADD6FF),
++    gutter: [hex(0x237893), hex(0x0B216F)],
++    error: hex(0xE51400),
++    warning: hex(0xBF8803),
++    git: [
++        hex(0x1A85FF),
++        hex(0x487E02),
++        hex(0x888888),
++        hex(0xE51400),
++        hex(0x487E02),
++    ],
++    diff: [None; 3],
++    overrides: custom::Overrides::NONE,
++    syntax_extra: [None; EXTRA_SYNTAX_COUNT],
++    tinted_tab: false,
++    tinted_rows: true,
++    syntax: [
++        hex(0x001080),
++        hex(0x0000FF),
++        hex(0xAF00DB),
++        hex(0xA31515),
++        hex(0x098658),
++        hex(0x008000),
++        hex(0x795E26),
++        hex(0x267F99),
++        hex(0x800000),
++        hex(0x0070C1),
++    ],
++    ansi: [
++        hex(0x000000),
++        hex(0xCD3131),
++        hex(0x107C10),
++        hex(0x949800),
++        hex(0x0451A5),
++        hex(0xBC05BC),
++        hex(0x0598BC),
++        hex(0x555555),
++        hex(0x666666),
++        hex(0xCD3131),
++        hex(0x14CE14),
++        hex(0xB5BA00),
++        hex(0x0451A5),
++        hex(0xBC05BC),
++        hex(0x0598BC),
++        hex(0xA5A5A5),
++    ],
++};
++
++/// 「暖米」：原创温润米纸浅色配色，柔和暖灰与珊瑚/琥珀/青绿语法高亮。
++pub static WARM_CREAM: Palette = Palette::build(WARM_CREAM_TOKENS);
++
++pub(super) const WARM_CREAM_TOKENS: Tokens = Tokens {
++    dark: false,
++    frame: hex(0xF1EAE0),
++    card: hex(0xFAF5EC),
++    popup: hex(0xFFFDF8),
++    text: hex(0x3B332B),
++    text_muted: hex(0x73695F),
++    text_dim: hex(0xA89E93),
++    accent: hex(0xC25A28),
++    accent_fill: hex(0xC25A28),
++    selection: hex(0xE8DEC8),
++    gutter: [hex(0xA59B90), hex(0x6C6258)],
++    error: hex(0xC93B52),
++    warning: hex(0xB87A00),
++    git: [
++        hex(0x2B7A9E),
++        hex(0x3F8A5A),
++        hex(0x8E847A),
++        hex(0xC93B52),
++        hex(0x3F8A5A),
++    ],
++    diff: [None; 3],
++    overrides: custom::Overrides::NONE,
++    syntax_extra: [None; EXTRA_SYNTAX_COUNT],
++    tinted_tab: false,
++    tinted_rows: true,
++    syntax: [
++        hex(0x3B332B),
++        hex(0xC93B52),
++        hex(0x7C4DAA),
++        hex(0x9C6F00),
++        hex(0x7C4DAA),
++        hex(0x93897E),
++        hex(0x2B7A5C),
++        hex(0x267993),
++        hex(0xC25A28),
++        hex(0x267993),
++    ],
++    ansi: [
++        hex(0x3B332B),
++        hex(0xC93B52),
++        hex(0x3F8A5A),
++        hex(0xB87A00),
++        hex(0x2B7A9E),
++        hex(0x7C4DAA),
++        hex(0x267993),
++        hex(0xDDD4C8),
++        hex(0x8E847A),
++        hex(0xDC556B),
++        hex(0x52A26E),
++        hex(0xCF9118),
++        hex(0x4192B6),
++        hex(0x9568C2),
++        hex(0x3C92AC),
++        hex(0xFAF5EC),
++    ],
++};
++
++/// 「VS Code Dark+」：MIT 协议经典深色配色。
++pub static VSCODE_DARK_PLUS: Palette = Palette::build(VSCODE_DARK_PLUS_TOKENS);
++
++pub(super) const VSCODE_DARK_PLUS_TOKENS: Tokens = Tokens {
++    dark: true,
++    frame: hex(0x252526),
++    card: hex(0x1E1E1E),
++    popup: hex(0x252526),
++    text: hex(0xD4D4D4),
++    text_muted: hex(0x969696),
++    text_dim: hex(0x6E6E6E),
++    accent: hex(0x3794FF),
++    accent_fill: hex(0x0078D4),
++    selection: hex(0x264F78),
++    gutter: [hex(0x858585), hex(0xC6C6C6)],
++    error: hex(0xF14C4C),
++    warning: hex(0xCCA700),
++    git: [
++        hex(0x3794FF),
++        hex(0x73C991),
++        hex(0x8C8C8C),
++        hex(0xF14C4C),
++        hex(0x73C991),
++    ],
++    diff: [None; 3],
++    overrides: custom::Overrides::NONE,
++    syntax_extra: [None; EXTRA_SYNTAX_COUNT],
++    tinted_tab: false,
++    tinted_rows: true,
++    syntax: [
++        hex(0x9CDCFE),
++        hex(0x569CD6),
++        hex(0xC586C0),
++        hex(0xCE9178),
++        hex(0xB5CEA8),
++        hex(0x6A9955),
++        hex(0xDCDCAA),
++        hex(0x4EC9B0),
++        hex(0xC586C0),
++        hex(0x4FC1FF),
++    ],
++    ansi: [
++        hex(0x000000),
++        hex(0xCD3131),
++        hex(0x0DBC79),
++        hex(0xE5E510),
++        hex(0x2472C8),
++        hex(0xBC3FBC),
++        hex(0x11A8CD),
++        hex(0xE5E5E5),
++        hex(0x666666),
++        hex(0xF14C4C),
++        hex(0x23D18B),
++        hex(0xF5F543),
++        hex(0x3B8EEA),
++        hex(0xD670D6),
++        hex(0x29B8DB),
++        hex(0xE5E5E5),
++    ],
++};
++
++/// 「暖炭」：原创暖调深炭配色，珊瑚红、琥珀黄、薄荷绿与淡紫语法高亮。
++pub static WARM_CHARCOAL: Palette = Palette::build(WARM_CHARCOAL_TOKENS);
++
++pub(super) const WARM_CHARCOAL_TOKENS: Tokens = Tokens {
++    dark: true,
++    frame: hex(0x221F22),
++    card: hex(0x2D2A2E),
++    popup: hex(0x363338),
++    text: hex(0xFCFCFA),
++    text_muted: hex(0x939293),
++    text_dim: hex(0x6D6B6F),
++    accent: hex(0xF5C76B),
++    accent_fill: hex(0xD9A441),
++    selection: hex(0x49454B),
++    gutter: [hex(0x615E63), hex(0xC1C0C0)],
++    error: hex(0xF06C84),
++    warning: hex(0xF5C76B),
++    git: [
++        hex(0x75D5E0),
++        hex(0x9ED977),
++        hex(0x7F7C80),
++        hex(0xF06C84),
++        hex(0x9ED977),
++    ],
++    diff: [None; 3],
++    overrides: custom::Overrides::NONE,
++    syntax_extra: [None; EXTRA_SYNTAX_COUNT],
++    tinted_tab: false,
++    tinted_rows: true,
++    syntax: [
++        hex(0xFCFCFA),
++        hex(0xF06C84),
++        hex(0xA99FF5),
++        hex(0xF5C76B),
++        hex(0xA99FF5),
++        hex(0x78757A),
++        hex(0x9ED977),
++        hex(0x75D5E0),
++        hex(0xF29B6B),
++        hex(0x75D5E0),
++    ],
++    ansi: [
++        hex(0x2D2A2E),
++        hex(0xF06C84),
++        hex(0x9ED977),
++        hex(0xF5C76B),
++        hex(0x75D5E0),
++        hex(0xA99FF5),
++        hex(0x75D5E0),
++        hex(0xFCFCFA),
++        hex(0x6D6B6F),
++        hex(0xFF839A),
++        hex(0xB4E88E),
++        hex(0xFFD682),
++        hex(0x8FE3EC),
++        hex(0xBEB6FF),
++        hex(0x8FE3EC),
++        hex(0xFFFFFF),
++    ],
++};
+diff --git a/crates/winc-theme/src/list.rs b/crates/winc-theme/src/list.rs
+--- a/crates/winc-theme/src/list.rs	2026-12-28 11:31:51.653799328 +0000
++++ b/crates/winc-theme/src/list.rs	2026-12-29 11:34:21.527371177 +0000
+@@ -162,7 +162,7 @@
+     }
+ }
+ 
+-static BUILT_INS: [BuiltIn; 16] = [
++static BUILT_INS: [BuiltIn; 20] = [
+     BuiltIn::new("winc-day", WINC_DAY_TOKENS, None, &WINC_DAY, || {
+         t!("settings-theme-name-winc-day")
+     }),
+@@ -187,6 +187,12 @@
+     BuiltIn::new("veil-linen", VEIL_LINEN_TOKENS, None, &VEIL_LINEN, || {
+         t!("settings-theme-name-veil-linen")
+     }),
++    BuiltIn::new("vscode-light-plus", VSCODE_LIGHT_PLUS_TOKENS, None, &VSCODE_LIGHT_PLUS, || {
++        t!("settings-theme-name-vscode-light-plus")
++    }),
++    BuiltIn::new("warm-cream", WARM_CREAM_TOKENS, None, &WARM_CREAM, || {
++        t!("settings-theme-name-warm-cream")
++    }),
+     BuiltIn::new("winc-night", WINC_NIGHT_TOKENS, None, &WINC_NIGHT, || {
+         t!("settings-theme-name-winc-night")
+     }),
+@@ -211,6 +217,12 @@
+     BuiltIn::new("veil-umber", VEIL_UMBER_TOKENS, None, &VEIL_UMBER, || {
+         t!("settings-theme-name-veil-umber")
+     }),
++    BuiltIn::new("vscode-dark-plus", VSCODE_DARK_PLUS_TOKENS, None, &VSCODE_DARK_PLUS, || {
++        t!("settings-theme-name-vscode-dark-plus")
++    }),
++    BuiltIn::new("warm-charcoal", WARM_CHARCOAL_TOKENS, None, &WARM_CHARCOAL, || {
++        t!("settings-theme-name-warm-charcoal")
++    }),
+ ];
+ 
+ /// 浅色和深色主题的有序列表，每组的首项为默认主题。
+diff --git a/crates/winc-i18n/locales/en-US/settings.ftl b/crates/winc-i18n/locales/en-US/settings.ftl
+--- a/crates/winc-i18n/locales/en-US/settings.ftl	2026-12-28 11:31:51.633797373 +0000
++++ b/crates/winc-i18n/locales/en-US/settings.ftl	2026-12-29 11:34:21.528341185 +0000
+@@ -695,6 +695,10 @@
+ settings-theme-name-dusk = Dusk
+ settings-theme-name-veil-night = Night Veil
+ settings-theme-name-veil-umber = Umber Veil
++settings-theme-name-vscode-light-plus = VS Code Light+
++settings-theme-name-warm-cream = Warm Cream
++settings-theme-name-vscode-dark-plus = VS Code Dark+
++settings-theme-name-warm-charcoal = Warm Charcoal
+ 
+ ## Shortcuts page.
+ 
+diff --git a/crates/winc-i18n/locales/zh-CN/settings.ftl b/crates/winc-i18n/locales/zh-CN/settings.ftl
+--- a/crates/winc-i18n/locales/zh-CN/settings.ftl	2026-12-28 11:31:51.637797764 +0000
++++ b/crates/winc-i18n/locales/zh-CN/settings.ftl	2026-12-29 11:34:21.531024516 +0000
+@@ -692,6 +692,10 @@
+ settings-theme-name-dusk = 暮紫
+ settings-theme-name-veil-night = 夜幕
+ settings-theme-name-veil-umber = 檀幕
++settings-theme-name-vscode-light-plus = VS Code Light+
++settings-theme-name-warm-cream = 暖米
++settings-theme-name-vscode-dark-plus = VS Code Dark+
++settings-theme-name-warm-charcoal = 暖炭
+ 
+ ## 快捷键页。
+ 

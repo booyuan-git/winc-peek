@@ -65,6 +65,8 @@ const LIGHT_THEMES: &[(&str, &str, &str)] = &[
     ("mist", "晨雾", "Morning Mist"),
     ("veil-snow", "雪幕", "Snow Veil"),
     ("veil-linen", "纱幕", "Linen Veil"),
+    ("vscode-light-plus", "VS Code Light+", "VS Code Light+"),
+    ("warm-cream", "暖米", "Warm Cream"),
 ];
 
 const DARK_THEMES: &[(&str, &str, &str)] = &[
@@ -76,6 +78,8 @@ const DARK_THEMES: &[(&str, &str, &str)] = &[
     ("dusk", "暮紫", "Dusk"),
     ("veil-night", "夜幕", "Night Veil"),
     ("veil-umber", "檀幕", "Umber Veil"),
+    ("vscode-dark-plus", "VS Code Dark+", "VS Code Dark+"),
+    ("warm-charcoal", "暖炭", "Warm Charcoal"),
 ];
 
 const APPEARANCE_MODES: &[(&str, &str, &str)] = &[
