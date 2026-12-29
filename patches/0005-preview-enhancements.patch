@@ -397,3 +397,15 @@ diff --git a/crates/winc-app/src/app/input/mouse/click.rs b/crates/winc-app/src/
          // 改动卡片：点按钮执行；点卡片里的其他位置什么都不做；点卡片外面关掉卡片，
          // 该事件仍然向下传递。
          if let Some(card) = self.hits.changes_card {
+diff --git a/crates/winc-app/src/app/input.rs b/crates/winc-app/src/app/input.rs
+--- a/crates/winc-app/src/app/input.rs
++++ b/crates/winc-app/src/app/input.rs
+@@ -35,7 +35,7 @@
+     /// 按住打开链接的修饰键时鼠标下的源代码链接。
+     pub(crate) link: Option<crate::app::editor::links::TextLink>,
+     /// 鼠标位置（逻辑像素）。
+-    pub(in crate::app) mouse: (f32, f32),
++    pub(crate) mouse: (f32, f32),
+     /// 正在进行的鼠标拖动。
+     pub(in crate::app) drag: Drag,
+     /// 上一次鼠标按下，用于识别连击。
