@@ -108,6 +108,16 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+
+                    <Expander x:Name="AllFormatsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="False">
+                        <Expander.Header>
+                            <TextBlock x:Name="AllFormatsHeader" Text="View all supported formats (130 languages / 309 extensions / 102 filenames)" Style="{StaticResource BodyTextBlockStyle}" />
+                        </Expander.Header>
+                        <StackPanel Spacing="12" Padding="0,4,0,4">
+                            <TextBox x:Name="FormatSearchBox" PlaceholderText="Filter extensions or filenames, e.g. zig, Dockerfile" TextChanged="FormatSearchBox_TextChanged" />
+                            <StackPanel x:Name="FormatGroupsPanel" Spacing="10" />
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
 
                 <!-- Winc Appearance Section -->

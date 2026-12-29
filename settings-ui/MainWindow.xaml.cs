@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -10,6 +12,7 @@ namespace WincPeek.Settings;
 public sealed partial class MainWindow : Window
 {
     private readonly bool _isZh = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("zh", StringComparison.OrdinalIgnoreCase);
+    private readonly List<(string Label, List<string> Items)> _formatGroups = new();
 
     public MainWindow()
     {
@@ -20,6 +23,8 @@ public sealed partial class MainWindow : Window
 
         ConfigureWindow();
         ApplyLocalization();
+        LoadFormatsCatalog();
+        RenderFormatGroups(string.Empty);
         LoadValues();
     }
 
@@ -83,6 +88,8 @@ public sealed partial class MainWindow : Window
         OfficeCheck.Content = "Office / 电子书 (.docx, .xlsx, .pptx, .epub)";
         CustomExtLabel.Text = "自定义扩展名（逗号或空格分隔）";
         CustomExtBox.PlaceholderText = "例如：vue, svelte, zig";
+        AllFormatsHeader.Text = "查看全部支持格式（130 种语言 / 309 扩展名 / 102 特殊文件名）";
+        FormatSearchBox.PlaceholderText = "输入扩展名或文件名筛选，例如：zig, Dockerfile";
         WincSectionTitle.Text = "Winc 外观与预览";
         WincThemeLabel.Text = "预览主题";
         WincThemeDesc.Text = "自动与已安装的 Winc 复用 %APPDATA%\\winc\\config.json";
@@ -139,6 +146,100 @@ public sealed partial class MainWindow : Window
     private void AllFilesToggle_Toggled(object sender, RoutedEventArgs e)
     {
         UpdateExtensionsCardState();
+    }
+
+    private void FormatSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        RenderFormatGroups(FormatSearchBox.Text.Trim());
+    }
+
+    private void LoadFormatsCatalog()
+    {
+        _formatGroups.Clear();
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "winc-formats.json");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            if (root is null)
+                return;
+
+            List<string> ReadList(string key, bool dotPrefix)
+            {
+                var list = new List<string>();
+                if (root[key] is JsonArray arr)
+                {
+                    foreach (var item in arr)
+                    {
+                        var val = item?.GetValue<string>();
+                        if (!string.IsNullOrWhiteSpace(val))
+                            list.Add(dotPrefix ? "." + val : val);
+                    }
+                }
+                return list;
+            }
+
+            _formatGroups.Add((_isZh ? "Web 与前端" : "Web & Frontend", ReadList("code_web", true)));
+            _formatGroups.Add((_isZh ? "系统与后端" : "Systems & Backend", ReadList("code_systems", true)));
+            _formatGroups.Add((_isZh ? "脚本与终端" : "Scripts & Shell", ReadList("code_scripts", true)));
+            _formatGroups.Add((_isZh ? "配置与数据" : "Config & Data", ReadList("code_config", true)));
+            _formatGroups.Add((_isZh ? "文档与标记" : "Docs & Markup", ReadList("code_docs", true)));
+            _formatGroups.Add((_isZh ? "其他语言" : "Other Languages", ReadList("code_other", true)));
+            _formatGroups.Add((_isZh ? "特殊文件名（无需扩展名）" : "Special Filenames", ReadList("special_names", false)));
+            _formatGroups.Add((_isZh ? "图片与 SVG" : "Images & SVG", ReadList("images", true)));
+            _formatGroups.Add((_isZh ? "PDF 与 Office / 电子书" : "PDF, Office & EPUB", [.. ReadList("pdf", true), .. ReadList("office", true)]));
+        }
+        catch
+        {
+            // Keep settings UI resilient if catalog JSON cannot be read.
+        }
+    }
+
+    private void RenderFormatGroups(string filter)
+    {
+        FormatGroupsPanel.Children.Clear();
+        var query = filter.Trim().TrimStart('.').ToLowerInvariant();
+        var secondary = Application.Current.Resources["TextFillColorSecondaryBrush"] as Microsoft.UI.Xaml.Media.Brush;
+        var any = false;
+
+        foreach (var (label, items) in _formatGroups)
+        {
+            var matched = string.IsNullOrEmpty(query)
+                ? items
+                : items.Where(i => i.TrimStart('.').Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (matched.Count == 0)
+                continue;
+
+            any = true;
+            var groupPanel = new StackPanel { Spacing = 2 };
+            groupPanel.Children.Add(new TextBlock
+            {
+                Text = $"{label} ({matched.Count})",
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            });
+            groupPanel.Children.Add(new TextBlock
+            {
+                Text = string.Join("  ", matched),
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                IsTextSelectionEnabled = true,
+                Foreground = secondary,
+            });
+            FormatGroupsPanel.Children.Add(groupPanel);
+        }
+
+        if (!any)
+        {
+            FormatGroupsPanel.Children.Add(new TextBlock
+            {
+                Text = _isZh ? "未找到匹配的扩展名或文件名" : "No matching extensions or filenames",
+                FontSize = 12,
+                Foreground = secondary,
+            });
+        }
     }
 
     private void OpenWincBtn_Click(object sender, RoutedEventArgs e)
