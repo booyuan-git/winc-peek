@@ -80,12 +80,12 @@ public sealed partial class MainWindow : Window
         FileTypesSectionTitle.Text = "文件关联（允许预览的类型）";
         AllFilesLabel.Text = "预览全部文件";
         AllFilesDesc.Text = "忽略下方扩展名过滤，对所有文件响应空格预览";
-        MarkdownCheck.Content = "Markdown (.md, .markdown, .mdx)";
-        CodeCheck.Content = "代码与配置（130 种 Winc 语言 / 309 扩展名）";
-        TextCheck.Content = "文本与数据 (.txt, .log, .csv, .tsv)";
-        ImagesCheck.Content = "图片与 SVG (.png, .jpg, .webp, .svg)";
+        MarkdownCheck.Content = "Markdown (.md, .mdx, ...)";
+        CodeCheck.Content = "代码与配置 (.c, .cpp, .js, .py, ...)";
+        TextCheck.Content = "文本与数据 (.txt, .log, .csv, ...)";
+        ImagesCheck.Content = "图片与 SVG (.png, .jpg, .svg, ...)";
         PdfCheck.Content = "PDF 文档 (.pdf)";
-        OfficeCheck.Content = "Office / 电子书 (.docx, .xlsx, .pptx, .epub)";
+        OfficeCheck.Content = "Office / 电子书 (.docx, .xlsx, ...)";
         CustomExtLabel.Text = "自定义扩展名（逗号或空格分隔）";
         CustomExtBox.PlaceholderText = "例如：vue, svelte, zig";
         AllFormatsHeader.Text = "查看全部支持格式（130 种语言 / 309 扩展名 / 102 特殊文件名）";
