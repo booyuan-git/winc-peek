@@ -32,7 +32,7 @@ jobs:
         with:
           key: winc-peek-standalone-x64
 
-      - name: Apply stateless --preview, clean UI, and identity patches to Winc submodule
+      - name: Apply stateless --preview, clean UI, identity, and Markdown preview patches to Winc submodule
         shell: bash
         run: |
           git -C vendor/Winc apply --check ../../patches/0001-preview-mode.patch
@@ -41,6 +41,9 @@ jobs:
           git -C vendor/Winc apply ../../patches/0002-clean-preview-ui.patch
           git -C vendor/Winc apply --check ../../patches/0003-preview-identity.patch
           git -C vendor/Winc apply ../../patches/0003-preview-identity.patch
+          git -C vendor/Winc apply --check ../../patches/0004-markdown-preview-default.patch
+          git -C vendor/Winc apply ../../patches/0004-markdown-preview-default.patch
+          cp assets/winc-peek.ico vendor/Winc/crates/winc-app/assets/winc.ico
 
       - name: Build winc-peek daemon (with built-in native Settings UI)
         shell: bash

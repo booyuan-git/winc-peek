@@ -1,0 +1,19 @@
+diff --git a/crates/winc-app/src/app/lifecycle/one_off.rs b/crates/winc-app/src/app/lifecycle/one_off.rs
+index fed8f4c5..61398b97 100644
+--- a/crates/winc-app/src/app/lifecycle/one_off.rs
++++ b/crates/winc-app/src/app/lifecycle/one_off.rs
+@@ -66,6 +66,14 @@ impl App {
+     /// （见 [`App::diff_resolved`]）。
+     pub(crate) fn start_one_off(&mut self, args: &Args) {
+         self.one_off.preview = args.preview;
++        if args.preview
++            && self
++                .editor
++                .active()
++                .is_some_and(|d| d.preview_kind() == Some(winc_editor::PreviewKind::Markdown))
++        {
++            self.set_preview_mode(winc_editor::PreviewMode::Preview);
++        }
+         if args.stdin {
+             let index = self.editor.show_output(stdin_title(), "");
+             let id = self.editor.documents[index].id;
