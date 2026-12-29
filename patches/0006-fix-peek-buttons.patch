@@ -1,0 +1,148 @@
+diff --git a/crates/winc-app/src/app/input/mouse/target.rs b/crates/winc-app/src/app/input/mouse/target.rs
+--- a/crates/winc-app/src/app/input/mouse/target.rs	2026-12-28 11:31:51.525786814 +0000
++++ b/crates/winc-app/src/app/input/mouse/target.rs	2026-12-29 08:25:37.589099574 +0000
+@@ -826,6 +826,12 @@
+         // 插件面板在顶栏所在的一行里也不拖动窗口。
+         if y < TOP_BAR_END && !l.plugin_panel.contains(x, y) {
+             // 前台以外窗格的标签栏控件：按下时先切换到该窗格（见 `on_mouse_down`）。
++            if self.one_off.preview
++                && (self.one_off.open_default_rect.contains(x, y)
++                    || self.one_off.open_winc_rect.contains(x, y))
++            {
++                return Target::Blocked;
++            }
+             if self.background_tab_controls().any(|r| r.contains(x, y)) {
+                 return Target::Blocked;
+             }
+diff --git a/crates/winc-app/src/app/input/mouse/cursor.rs b/crates/winc-app/src/app/input/mouse/cursor.rs
+--- a/crates/winc-app/src/app/input/mouse/cursor.rs	2026-12-29 08:25:37.207865989 +0000
++++ b/crates/winc-app/src/app/input/mouse/cursor.rs	2026-12-29 08:25:37.589563606 +0000
+@@ -64,6 +64,13 @@
+             self.set_cursor_icon(CursorIcon::Pointer);
+             return;
+         }
++        if self.one_off.preview
++            && (self.one_off.open_default_rect.contains(x, y)
++                || self.one_off.open_winc_rect.contains(x, y))
++        {
++            self.set_cursor_icon(CursorIcon::Pointer);
++            return;
++        }
+         if self.swatch_at(x, y).is_some() {
+             self.set_cursor_icon(CursorIcon::Pointer);
+             return;
+diff --git a/crates/winc-app/src/view/workspace/top_bar.rs b/crates/winc-app/src/view/workspace/top_bar.rs
+--- a/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 08:25:37.207865989 +0000
++++ b/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 08:25:37.590067446 +0000
+@@ -645,41 +645,89 @@
+     let font = cpui_render::Font::ui(app.fonts.ui);
+     let p = &*app.palette;
+     let bar = app.layout.top_bar;
+-    let h = 24.0_f32;
++    let h = 25.0_f32;
++    let radius = 6.0_f32;
+     let y = bar.y + (bar.h - h) * 0.5;
+-    let mut right = if app.layout.preview.w > 0.0 {
+-        app.layout.preview.x - 8.0
+-    } else {
+-        bar.right() - 8.0
+-    };
+ 
+-    let winc_w = (frame.measure(font, winc_label) + 18.0).max(46.0);
++    // Anchor cleanly to the left of whichever control is leftmost on the right side:
++    // preview mode toggle group, terminal return button, or window min/max/close controls.
++    let mut right = bar.right() - 10.0;
++    if app.layout.preview.w > 0.0 && app.can_show_preview() {
++        right = right.min(app.layout.preview.x - 8.0);
++    }
++    if app.layout.terminal_return.w > 0.0 {
++        right = right.min(app.layout.terminal_return.x - 8.0);
++    }
++    for (ctrl, _) in app.window_control_rects() {
++        if ctrl.w > 0.0 {
++            right = right.min(ctrl.x - 10.0);
++        }
++    }
++
++    let icon_pad = 16.0_f32;
++    let winc_text_w = frame.measure(font, winc_label);
++    let winc_w = (winc_text_w + 20.0).max(52.0);
+     let winc_rect = Rect::new(right - winc_w, y, winc_w, h);
+     right = winc_rect.x - 6.0;
+ 
+-    let def_w = (frame.measure(font, &default_label) + 18.0).clamp(64.0, 220.0);
++    let def_text_w = frame.measure(font, &default_label);
++    let def_w = (def_text_w + icon_pad + 22.0).clamp(76.0, 230.0);
+     let def_rect = Rect::new(right - def_w, y, def_w, h);
+ 
+-    if def_rect.x <= app.layout.tabs.x + 120.0 {
++    // Avoid colliding with the tab title when the window is narrow.
++    if def_rect.x <= app.layout.tabs.x + 140.0 {
++        if winc_rect.x > app.layout.tabs.x + 120.0 {
++            let (mx, my) = app.pointer.mouse;
++            let hovered = winc_rect.contains(mx, my);
++            let bg = if hovered { p.hover } else { p.tab_fill };
++            let border = if hovered { p.text_dim } else { p.border };
++            frame.rect_clipped(winc_rect, radius, bg, bar);
++            let inner = winc_rect.inset(0.5, 0.5);
++            let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
++            frame.stroke(&shapes, 1.0, border, bar);
++            let tx = winc_rect.x + (winc_rect.w - winc_text_w) * 0.5;
++            let ty = winc_rect.y + (winc_rect.h + app.fonts.ui * 0.72) * 0.5;
++            frame.text(font, (tx, ty), winc_label, if hovered { p.text } else { p.text_muted }, winc_rect.intersect(bar));
++            app.one_off.open_winc_rect = winc_rect;
++        }
+         return;
+     }
+ 
+     let (mx, my) = app.pointer.mouse;
+-    for (rect, label) in [(def_rect, default_label.as_str()), (winc_rect, winc_label)] {
+-        let hovered = rect.contains(mx, my);
++
++    // Primary button: "[external icon] 用 <App> 打开"
++    {
++        let hovered = def_rect.contains(mx, my);
++        let bg = if hovered { p.accent_fill } else { p.tab_fill };
++        let border = if hovered { p.accent } else { p.border };
++        let fg = if hovered { p.text } else { p.text };
++        frame.rect_clipped(def_rect, radius, bg, bar);
++        let inner = def_rect.inset(0.5, 0.5);
++        let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
++        frame.stroke(&shapes, 1.0, border, bar);
++        let clip = def_rect.intersect(bar);
++        let total = icon_pad + def_text_w;
++        let sx = def_rect.x + ((def_rect.w - total) * 0.5).max(8.0);
++        icons::external(frame, (sx + 6.0, def_rect.y + def_rect.h * 0.5), if hovered { p.accent } else { p.text_muted }, clip);
++        let ty = def_rect.y + (def_rect.h + app.fonts.ui * 0.72) * 0.5;
++        frame.text(font, (sx + icon_pad, ty), &default_label, fg, clip);
++    }
++
++    // Secondary button: "Winc"
++    {
++        let hovered = winc_rect.contains(mx, my);
+         let bg = if hovered { p.hover } else { p.tab_fill };
+-        frame.rect_clipped(rect, 5.0, bg, bar);
+-        let tw = frame.measure(font, label);
+-        let tx = rect.x + ((rect.w - tw) * 0.5).max(6.0);
+-        let ty = rect.y + (rect.h + app.fonts.ui * 0.72) * 0.5;
+-        frame.text(
+-            font,
+-            (tx, ty),
+-            label,
+-            if hovered { p.text } else { p.text_muted },
+-            rect.intersect(bar),
+-        );
++        let border = if hovered { p.text_dim } else { p.border };
++        let fg = if hovered { p.text } else { p.text_muted };
++        frame.rect_clipped(winc_rect, radius, bg, bar);
++        let inner = winc_rect.inset(0.5, 0.5);
++        let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
++        frame.stroke(&shapes, 1.0, border, bar);
++        let tx = winc_rect.x + (winc_rect.w - winc_text_w) * 0.5;
++        let ty = winc_rect.y + (winc_rect.h + app.fonts.ui * 0.72) * 0.5;
++        frame.text(font, (tx, ty), winc_label, fg, winc_rect.intersect(bar));
+     }
++
+     app.one_off.open_default_rect = def_rect;
+     app.one_off.open_winc_rect = winc_rect;
+ }
