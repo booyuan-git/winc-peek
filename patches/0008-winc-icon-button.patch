@@ -1,0 +1,105 @@
+diff --git a/crates/winc-app/src/view/workspace/top_bar.rs b/crates/winc-app/src/view/workspace/top_bar.rs
+--- a/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 10:43:23.581638472 +0000
++++ b/crates/winc-app/src/view/workspace/top_bar.rs	2026-12-29 10:43:50.529802051 +0000
+@@ -640,7 +640,6 @@
+         None if zh => "默认应用打开".to_owned(),
+         None => "Open default".to_owned(),
+     };
+-    let winc_label = if zh { "Winc" } else { "Winc" };
+ 
+     let font = cpui_render::Font::ui(app.fonts.ui);
+     let p = &*app.palette;
+@@ -665,42 +664,49 @@
+     }
+ 
+     let icon_pad = 16.0_f32;
+-    let winc_text_w = frame.measure(font, winc_label);
+-    let winc_w = (winc_text_w + 20.0).max(52.0);
++    let winc_w = 34.0_f32;
+     let winc_rect = Rect::new(right - winc_w, y, winc_w, h);
+-    right = winc_rect.x - 6.0;
++    right = winc_rect.x - 4.0;
+ 
+     let def_text_w = frame.measure(font, &default_label);
+     let def_w = (def_text_w + icon_pad + 22.0).clamp(76.0, 230.0);
+     let def_rect = Rect::new(right - def_w, y, def_w, h);
+ 
++    let (mx, my) = if app.pointer.cursor_inside { app.pointer.mouse } else { (-1.0, -1.0) };
++
++    let draw_winc_icon_btn = |frame: &mut Frame<'_>, rect: Rect, hovered: bool| {
++        if hovered {
++            frame.rect_clipped(rect, radius, p.hover, bar);
++        }
++        let color = if hovered { p.text } else { p.text_dim };
++        let clip = rect.intersect(bar);
++        let cy = rect.y + rect.h * 0.5;
++        // Subtle geometric "W" glyph on the left + small jump arrow on the right.
++        let wx = rect.x + 8.5;
++        let w_lines = [
++            cpui_render::Stroke::Line(wx, cy - 3.5, wx + 2.1, cy + 3.5),
++            cpui_render::Stroke::Line(wx + 2.1, cy + 3.5, wx + 4.5, cy - 1.2),
++            cpui_render::Stroke::Line(wx + 4.5, cy - 1.2, wx + 6.9, cy + 3.5),
++            cpui_render::Stroke::Line(wx + 6.9, cy + 3.5, wx + 9.0, cy - 3.5),
++        ];
++        frame.stroke(&w_lines, 1.25, color, clip);
++        icons::external(frame, (rect.x + 24.5, cy), color, clip);
++    };
++
+     // Avoid colliding with the tab title when the window is narrow.
+     if def_rect.x <= app.layout.tabs.x + 140.0 {
+         if winc_rect.x > app.layout.tabs.x + 120.0 {
+-            let (mx, my) = if app.pointer.cursor_inside { app.pointer.mouse } else { (-1.0, -1.0) };
+-            let hovered = winc_rect.contains(mx, my);
+-            let bg = if hovered { p.hover } else { p.tab_fill };
+-            let border = if hovered { p.text_dim } else { p.border };
+-            frame.rect_clipped(winc_rect, radius, bg, bar);
+-            let inner = winc_rect.inset(0.5, 0.5);
+-            let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
+-            frame.stroke(&shapes, 1.0, border, bar);
+-            let tx = winc_rect.x + (winc_rect.w - winc_text_w) * 0.5;
+-            let ty = winc_rect.y + (winc_rect.h + app.fonts.ui * 0.72) * 0.5;
+-            frame.text(font, (tx, ty), winc_label, if hovered { p.text } else { p.text_muted }, winc_rect.intersect(bar));
++            draw_winc_icon_btn(frame, winc_rect, winc_rect.contains(mx, my));
+             app.one_off.open_winc_rect = winc_rect;
+         }
+         return;
+     }
+ 
+-    let (mx, my) = if app.pointer.cursor_inside { app.pointer.mouse } else { (-1.0, -1.0) };
+-
+     // Primary button: "[external icon] 用 <App> 打开"
+     {
+         let hovered = def_rect.contains(mx, my);
+         let bg = if hovered { p.accent_fill } else { p.tab_fill };
+         let border = if hovered { p.accent } else { p.border };
+-        let fg = if hovered { p.text } else { p.text };
+         frame.rect_clipped(def_rect, radius, bg, bar);
+         let inner = def_rect.inset(0.5, 0.5);
+         let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
+@@ -710,23 +717,11 @@
+         let sx = def_rect.x + ((def_rect.w - total) * 0.5).max(8.0);
+         icons::external(frame, (sx + 6.0, def_rect.y + def_rect.h * 0.5), if hovered { p.accent } else { p.text_muted }, clip);
+         let ty = def_rect.y + (def_rect.h + app.fonts.ui * 0.72) * 0.5;
+-        frame.text(font, (sx + icon_pad, ty), &default_label, fg, clip);
++        frame.text(font, (sx + icon_pad, ty), &default_label, p.text, clip);
+     }
+ 
+-    // Secondary button: "Winc"
+-    {
+-        let hovered = winc_rect.contains(mx, my);
+-        let bg = if hovered { p.hover } else { p.tab_fill };
+-        let border = if hovered { p.text_dim } else { p.border };
+-        let fg = if hovered { p.text } else { p.text_muted };
+-        frame.rect_clipped(winc_rect, radius, bg, bar);
+-        let inner = winc_rect.inset(0.5, 0.5);
+-        let shapes = cpui_render::Stroke::rounded_rect(inner, radius - 0.5);
+-        frame.stroke(&shapes, 1.0, border, bar);
+-        let tx = winc_rect.x + (winc_rect.w - winc_text_w) * 0.5;
+-        let ty = winc_rect.y + (winc_rect.h + app.fonts.ui * 0.72) * 0.5;
+-        frame.text(font, (tx, ty), winc_label, fg, winc_rect.intersect(bar));
+-    }
++    // Subtle secondary icon button: "W↗" (no text, transparent at rest)
++    draw_winc_icon_btn(frame, winc_rect, winc_rect.contains(mx, my));
+ 
+     app.one_off.open_default_rect = def_rect;
+     app.one_off.open_winc_rect = winc_rect;
